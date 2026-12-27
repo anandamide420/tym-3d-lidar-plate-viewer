@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>3D LIDAR TYM Interactive Plate Viewer</title>
+<meta name="description" content="Interactive 96-well 3D LIDAR fungal TYM melt-curve plate viewer (CAL610, Cy5, SYBR Green + ITS references)." />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #f8fafc; overflow: hidden; }
+  .topbar {
+    height: 46px; display: flex; align-items: center; gap: 10px; padding: 0 14px;
+    background: #0f172a; border-bottom: 1px solid #334155; font-size: 13px;
+  }
+  .brand { font-weight: 700; color: #f8fafc; white-space: nowrap; margin-right: 6px; }
+  .tabs { display: flex; gap: 6px; overflow-x: auto; }
+  .tab {
+    border: 1px solid #334155; background: #1e293b; color: #cbd5e1;
+    padding: 5px 11px; border-radius: 6px; cursor: pointer; font-size: 12.5px; font-weight: 600; white-space: nowrap;
+  }
+  .tab.active { background: #2563eb; border-color: #3b82f6; color: #ffffff; }
+  .tab:hover:not(.active) { background: #334155; color: #ffffff; }
+  .direct { margin-left: auto; color: #94a3b8; font-size: 12px; text-decoration: none; white-space: nowrap; }
+  .direct:hover { color: #ffffff; text-decoration: underline; }
+  iframe { width: 100%; height: calc(100% - 46px); border: none; background: #ffffff; display: block; }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <span class="brand">3D LIDAR TYM Plate Viewer</span>
+    <div class="tabs">
+      <button class="tab active" data-src="TYM_84_Plate_Viewer_with_ITS.html">Plate 84 (with ITS)</button>
+      <button class="tab" data-src="TYM_77_Plate_Viewer_with_ITS.html">Plate 77 (with ITS)</button>
+      <button class="tab" data-src="TYM_3D_LIDAR_Plate_Viewer.html">Core 3D LIDAR Viewer</button>
+    </div>
+    <a id="openDirect" class="direct" href="TYM_84_Plate_Viewer_with_ITS.html" target="_blank" rel="noopener">Open full screen ↗</a>
+  </div>
+  <iframe id="viewerFrame" src="TYM_84_Plate_Viewer_with_ITS.html" title="3D LIDAR TYM Plate Viewer"></iframe>
+  <script>
+    const frame = document.getElementById('viewerFrame');
+    const direct = document.getElementById('openDirect');
+    document.querySelectorAll('.tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const src = btn.getAttribute('data-src');
+        frame.src = src;
+        direct.href = src;
+      });
+    });
+  </script>
+</body>
+</html>
