@@ -717,6 +717,28 @@ byId('export').addEventListener('click', () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
+window.exportAllWellsCsv = () => {
+  const view = mode();
+  const kind = view === 'crossing' ? 'amp' : view;
+  const csv = [view === 'crossing' ? 'well,dye,cycle,RFU_above_baseline' : kind === 'derivative' ? 'well,dye,temperature_C,negative_dRFU_dT' : 'well,dye,cycle,RFU'];
+  for (const well of Object.keys(DATA.wells)) {
+    for (const dye of dyes) {
+      const values = DATA.wells[well].channels[dye][kind];
+      const firstTen = view === 'crossing' ? values.slice(0,10).filter(Number.isFinite).sort((a,b)=>a-b) : [];
+      const middle = Math.floor(firstTen.length/2);
+      const baseline = firstTen.length ? (firstTen[middle] + firstTen[Math.ceil(firstTen.length/2)-1])/2 : 0;
+      DATA.grids[kind][dye].forEach((x, i) => csv.push([well, dye, x,
+        view === 'crossing' && Number.isFinite(values[i]) ? values[i]-baseline : values[i]].join(',')));
+    }
+  }
+  const file = new Blob([csv.join('\n') + '\n'], {type: 'text/csv;charset=utf-8'});
+  const url = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `TYM_84_${view}_ALL_WELLS.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
 const aspergillusButtons = new Map();
 for (const [label, wells] of Object.entries(DATA.aspergillusSpecies)) {
   const button = document.createElement('button');
