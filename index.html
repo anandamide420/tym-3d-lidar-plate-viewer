@@ -4,13 +4,13 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>3D LIDAR TYM Interactive Plate Viewer</title>
-<meta name="description" content="Interactive 96-well 3D LIDAR fungal TYM melt-curve plate viewer (CAL610, Cy5, SYBR Green + ITS references)." />
+<meta name="description" content="Interactive 96-well 3D LIDAR fungal TYM melt-curve plate viewer (CAL610, Cy5, SYBR Green + ITS references) with open peer review." />
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #f8fafc; overflow: hidden; }
   .topbar {
     min-height: 46px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding: 6px 14px;
-    background: #0f172a; border-bottom: 1px solid #334155; font-size: 13px;
+    background: #0f172a; border-bottom: 1px solid #334155; font-size: 13px; position: relative; z-index: 30;
   }
   .brand { font-weight: 700; color: #f8fafc; white-space: nowrap; margin-right: 4px; }
   .tabs { display: flex; gap: 6px; overflow-x: auto; }
@@ -28,14 +28,44 @@
     background: #1e293b; color: #e2e8f0; cursor: pointer; transition: background 0.15s, border-color 0.15s;
   }
   .pill:hover { background: #334155; border-color: #64748b; color: #ffffff; }
-  .pill.csv    { border-color: #16a34a; color: #86efac; }
-  .pill.xlsx   { border-color: #15803d; color: #bbf7d0; }
-  .pill.zenodo { border-color: #0284c7; color: #7dd3fc; }
-  .pill.nostr  { border-color: #9333ea; color: #d8b4fe; }
-  .pill.btc    { border-color: #d97706; color: #fcd34d; }
+  .pill.csv      { border-color: #16a34a; color: #86efac; }
+  .pill.xlsx     { border-color: #15803d; color: #bbf7d0; }
+  .pill.zenodo   { border-color: #0284c7; color: #7dd3fc; }
+  .pill.nostr    { border-color: #9333ea; color: #d8b4fe; }
+  .pill.btc      { border-color: #d97706; color: #fcd34d; }
+  .pill.comments { border-color: #38bdf8; color: #e0f2fe; background: #0c4a6e; }
+  .pill.comments:hover { background: #0369a1; border-color: #7dd3fc; }
   .direct { color: #94a3b8; font-size: 12px; text-decoration: none; white-space: nowrap; margin-left: 4px; }
   .direct:hover { color: #ffffff; text-decoration: underline; }
-  iframe { width: 100%; height: calc(100% - 46px); border: none; background: #ffffff; display: block; }
+  iframe#viewerFrame { width: 100%; height: calc(100% - 46px); border: none; background: #ffffff; display: block; }
+
+  /* Slide-out Giscus Peer Review / Comments drawer */
+  .drawer-backdrop {
+    position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 40;
+    opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
+  }
+  .drawer-backdrop.open { opacity: 1; pointer-events: auto; }
+  .drawer {
+    position: fixed; top: 0; right: 0; height: 100%; width: min(620px, 96vw);
+    background: #0d1117; color: #e6edf3; border-left: 1px solid #30363d; z-index: 50;
+    transform: translateX(100%); transition: transform 0.22s ease;
+    display: flex; flex-direction: column; box-shadow: -8px 0 32px rgba(0, 0, 0, 0.45);
+  }
+  .drawer.open { transform: translateX(0); }
+  .drawer-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 14px 18px; border-bottom: 1px solid #30363d; background: #161b22;
+  }
+  .drawer-title { font-size: 15px; font-weight: 700; color: #f0f6fc; }
+  .drawer-sub { font-size: 12px; color: #8b949e; margin-top: 2px; }
+  .drawer-sub a { color: #58a6ff; text-decoration: none; }
+  .drawer-sub a:hover { text-decoration: underline; }
+  .drawer-close {
+    border: 1px solid #30363d; background: #21262d; color: #c9d1d9;
+    padding: 5px 11px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600;
+  }
+  .drawer-close:hover { background: #30363d; color: #ffffff; }
+  .drawer-body { flex: 1; overflow-y: auto; padding: 18px; }
 </style>
 </head>
 <body>
@@ -52,10 +82,25 @@
       <a class="pill zenodo" href="https://zenodo.org/records/25661855" target="_blank" rel="noopener">Zenodo ↗</a>
       <a class="pill nostr" href="https://primal.net/e/nevent1qqswl3wamfkm6vfrkxchd6mek0hu4t448uk9wjqhse5rahu985jlzrclngmee" target="_blank" rel="noopener">Nostr ↗</a>
       <a class="pill btc" href="https://mempool.space/tx/216b65805074658a08617fc5a918d9f879c283bde56e4417e637f654a2897d34?mode=details" target="_blank" rel="noopener" title="SHA256: 6834be30e3c2d1e7ff9042b32cc59483e0181d65baa8afaeadf8c3f0a3548349">Bitcoin Etch ↗</a>
+      <button type="button" id="toggleComments" class="pill comments" title="Open live peer review &amp; comments powered by GitHub Discussions">💬 Comments</button>
       <a id="openDirect" class="direct" href="TYM_84_Plate_Viewer_with_ITS.html" target="_blank" rel="noopener">Full screen ↗</a>
     </div>
   </div>
+
   <iframe id="viewerFrame" src="TYM_84_Plate_Viewer_with_ITS.html" title="3D LIDAR TYM Plate Viewer"></iframe>
+
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="drawer" id="commentsDrawer" aria-label="Open Peer Review and Comments">
+    <div class="drawer-head">
+      <div>
+        <div class="drawer-title">Open Peer Review &amp; Comments</div>
+        <div class="drawer-sub">Backed by <a href="https://github.com/anandamide420/tym-3d-lidar-plate-viewer/discussions" target="_blank" rel="noopener">GitHub Discussions</a> · sign in with GitHub to post</div>
+      </div>
+      <button type="button" class="drawer-close" id="closeComments">✕ Close</button>
+    </div>
+    <div class="drawer-body" id="giscusContainer"></div>
+  </aside>
+
   <script>
     const frame = document.getElementById('viewerFrame');
     const direct = document.getElementById('openDirect');
@@ -65,6 +110,7 @@
     }
     window.addEventListener('resize', syncHeight);
     syncHeight();
+
     document.querySelectorAll('.tab').forEach(btn => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
@@ -74,6 +120,7 @@
         direct.href = src;
       });
     });
+
     document.getElementById('downloadAllCsv').addEventListener('click', () => {
       const w = frame.contentWindow;
       if (w && typeof w.exportAllWellsCsv === 'function') {
@@ -82,6 +129,48 @@
         alert('Plate viewer is still loading — please try again in a moment.');
       }
     });
+
+    // Slide-out Giscus drawer (lazy-loads Giscus on first open)
+    const drawer = document.getElementById('commentsDrawer');
+    const backdrop = document.getElementById('drawerBackdrop');
+    const giscusContainer = document.getElementById('giscusContainer');
+    let giscusLoaded = false;
+
+    function openDrawer() {
+      drawer.classList.add('open');
+      backdrop.classList.add('open');
+      if (!giscusLoaded) {
+        giscusLoaded = true;
+        const s = document.createElement('script');
+        s.src = 'https://giscus.app/client.js';
+        s.setAttribute('data-repo', 'anandamide420/tym-3d-lidar-plate-viewer');
+        s.setAttribute('data-repo-id', 'R_kgDOWjtKAQ');
+        s.setAttribute('data-category', 'General');
+        s.setAttribute('data-category-id', 'DIC_kwDOWjtKAc4DOg-w');
+        s.setAttribute('data-mapping', 'specific');
+        s.setAttribute('data-term', '3D LIDAR TYM Plate Viewer — Open Peer Review');
+        s.setAttribute('data-strict', '0');
+        s.setAttribute('data-reactions-enabled', '1');
+        s.setAttribute('data-emit-metadata', '0');
+        s.setAttribute('data-input-position', 'top');
+        s.setAttribute('data-theme', 'dark');
+        s.setAttribute('data-lang', 'en');
+        s.crossOrigin = 'anonymous';
+        s.async = true;
+        giscusContainer.appendChild(s);
+      }
+    }
+    function closeDrawer() {
+      drawer.classList.remove('open');
+      backdrop.classList.remove('open');
+    }
+
+    document.getElementById('toggleComments').addEventListener('click', () => {
+      drawer.classList.contains('open') ? closeDrawer() : openDrawer();
+    });
+    document.getElementById('closeComments').addEventListener('click', closeDrawer);
+    backdrop.addEventListener('click', closeDrawer);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
   </script>
 </body>
 </html>
