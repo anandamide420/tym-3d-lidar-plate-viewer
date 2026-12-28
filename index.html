@@ -75,6 +75,7 @@
       <button class="tab active" data-src="TYM_84_Plate_Viewer_with_ITS.html">Plate 84 (with ITS)</button>
       <button class="tab" data-src="TYM_77_Plate_Viewer_with_ITS.html">Plate 77 (with ITS)</button>
       <button class="tab" data-src="TYM_3D_LIDAR_Plate_Viewer.html">Core 3D LIDAR Viewer</button>
+      <button class="tab" data-src="TYM_ITS_Melt_Predictor.html" data-tab="melt">ITS Melt Predictor</button>
     </div>
     <div class="links">
       <button type="button" id="downloadAllCsv" class="pill csv" title="Download all wells for the currently active plate as CSV">⬇ Full Plate CSV</button>
@@ -111,20 +112,34 @@
     window.addEventListener('resize', syncHeight);
     syncHeight();
 
+    function activateTab(btn, querySuffix) {
+      document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const src = btn.getAttribute('data-src') + (querySuffix || '');
+      frame.src = src;
+      direct.href = src;
+    }
+
     document.querySelectorAll('.tab').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        const src = btn.getAttribute('data-src');
-        frame.src = src;
-        direct.href = src;
-      });
+      btn.addEventListener('click', () => activateTab(btn));
     });
+
+    const params = new URLSearchParams(location.search);
+    const reqTab = (params.get('tab') || location.hash.replace(/^#/, '')).toLowerCase();
+    if (reqTab) {
+      const match = document.querySelector('.tab[data-tab="' + reqTab + '"]');
+      if (match) {
+        const ex = params.get('example');
+        activateTab(match, ex ? ('?example=' + encodeURIComponent(ex)) : '');
+      }
+    }
 
     document.getElementById('downloadAllCsv').addEventListener('click', () => {
       const w = frame.contentWindow;
       if (w && typeof w.exportAllWellsCsv === 'function') {
         w.exportAllWellsCsv();
+      } else if (frame.getAttribute('src').includes('TYM_ITS_Melt_Predictor.html')) {
+        alert('Switch to a Plate tab for Full Plate CSV, or use the Export CSV/JSON buttons inside ITS Melt Predictor.');
       } else {
         alert('Plate viewer is still loading — please try again in a moment.');
       }
