@@ -1,0 +1,1125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TYM ITS Prober Highlighter &amp; LIDAR Melt Predictor</title>
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#f5f7fa;--fg:#172738;--panel:#ffffff;--panel-alt:#fbfcfd;--muted:#536477;--line:#d7dfe8;
+  --a:#a85428;--a-soft:#fae4d6;--a-ink:#8a4719;
+  --b:#68499f;--b-soft:#e9e2f9;--b-ink:#563587;
+  --bulk:#475569;--focus:#007da5;
+  --mm-bg:#ffd6cf;--mm-ink:#851c16;--mm-border:#b94036;
+  --iupac-bg:#fef08a;--iupac-ink:#713f12;
+  --outside-ink:#94a3b8;
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#141d25;--fg:#e7edf4;--panel:#1c2935;--panel-alt:#18232d;--muted:#b2c2d2;--line:#3b4b5c;
+    --a:#f09a6a;--a-soft:rgba(222,139,88,0.24);--a-ink:#f6b690;
+    --b:#c4a5f7;--b-soft:rgba(150,120,205,0.26);--b-ink:#d4beff;
+    --bulk:#bcc9d5;--focus:#6cceee;
+    --mm-bg:rgba(220,68,55,0.34);--mm-ink:#ffb4ab;--mm-border:#ef7c72;
+    --iupac-bg:rgba(250,204,21,0.26);--iupac-ink:#fde047;
+    --outside-ink:#64748b;
+  }
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{max-width:1160px;margin:auto;padding:22px 24px 40px}
+h1{font-size:26px;margin:2px 0 4px}
+h2{font-size:18px;margin:0 0 12px}
+h3{font-size:15px;margin:14px 0 8px}
+p{margin:8px 0}
+section{background:var(--panel);padding:18px 20px;margin:16px 0;border:1px solid var(--line);border-radius:12px}
+.muted{color:var(--muted)}
+.tiny{font-size:13px}
+.tag{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+.row>label{flex:1;min-width:130px}
+.row>label.wide{flex:2;min-width:240px}
+.row>label.narrow{flex:0 1 115px;min-width:100px}
+.seq{width:100%;min-height:118px;font:13.5px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;word-break:break-all;resize:vertical}
+input,select,textarea,button{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 9px}
+input[type=number],input[type=text],select{width:100%}
+input[type=range]{width:100%;padding:0}
+input[type=checkbox]{width:auto;padding:0;margin-right:6px;vertical-align:middle}
+button{cursor:pointer;min-height:38px;font-weight:500}
+button:hover:not(:disabled){border-color:var(--focus)}
+button:disabled{opacity:.5;cursor:not-allowed}
+button.primary{background:var(--focus);color:#ffffff;border-color:var(--focus);font-weight:600}
+@media(prefers-color-scheme:dark){button.primary{color:#0f172a}}
+label{display:block;font-size:13.5px}
+label.inline-check{display:flex;align-items:center;gap:4px;min-height:38px;cursor:pointer;flex:0 1 auto;min-width:0}
+a{color:var(--focus)}
+
+.banner{padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel-alt);font-size:13px;margin:10px 0}
+.banner.warn{border-color:#d97706;background:rgba(217,119,6,0.1);color:var(--fg)}
+.banner.info{border-color:var(--focus);background:rgba(0,125,165,0.08)}
+.error{color:var(--mm-border);white-space:pre-wrap;font-weight:600;margin:8px 0 0}
+
+.prober-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin:12px 0}
+.prober-card{padding:12px 14px;border:1px solid var(--line);border-left:4px solid var(--line);border-radius:8px;background:var(--panel-alt);font-size:13px}
+.prober-card.cal610{border-left-color:var(--a)}
+.prober-card.cy5{border-left-color:var(--b)}
+.prober-card.mismatch-card{border-color:var(--mm-border);border-left-width:4px}
+.prober-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.prober-title{font-weight:700;font-size:14px}
+.prober-card.cal610 .prober-title{color:var(--a-ink)}
+.prober-card.cy5 .prober-title{color:var(--b-ink)}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:700;border:1px solid var(--line)}
+.badge.ok{border-color:#16a34a;color:#15803d;background:rgba(22,163,74,0.1)}
+.badge.warn{border-color:var(--mm-border);color:var(--mm-ink);background:var(--mm-bg)}
+.badge.missing{border-color:var(--line);color:var(--muted)}
+@media(prefers-color-scheme:dark){.badge.ok{color:#86efac}}
+.prober-dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:3px 10px;margin:6px 0}
+.prober-dl dt{color:var(--muted);font-weight:600}
+.prober-dl dd{margin:0;overflow-wrap:anywhere}
+.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12.5px}
+
+.seq-legend{display:flex;flex-wrap:wrap;gap:12px 18px;font-size:12.5px;margin:8px 0 10px;align-items:center}
+.swatch{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px;border:1px solid var(--line)}
+.swatch.cal610{background:var(--a-soft);border-color:var(--a)}
+.swatch.cy5{background:var(--b-soft);border-color:var(--b)}
+.swatch.mm{background:var(--mm-bg);border-color:var(--mm-border)}
+.swatch.iupac{background:var(--iupac-bg);border-color:#ca8a04}
+.swatch.amp{background:transparent;border:2px solid var(--focus)}
+.seq-viewer{font:13px/1.75 ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--panel-alt);border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow-x:auto;max-height:360px;overflow-y:auto}
+.seq-row{display:flex;gap:12px;white-space:nowrap}
+.seq-pos{color:var(--muted);min-width:44px;text-align:right;user-select:none;font-size:12px}
+.seq-bases{letter-spacing:.03em}
+.b-out{color:var(--outside-ink);opacity:.65}
+.b-amp{color:var(--fg)}
+.b-cal610{background:var(--a-soft);color:var(--a-ink);font-weight:700;border-radius:2px}
+.b-cy5{background:var(--b-soft);color:var(--b-ink);font-weight:700;border-radius:2px}
+.b-mm{background:var(--mm-bg)!important;color:var(--mm-ink)!important;font-weight:750;outline:1px solid var(--mm-border);border-radius:2px}
+.b-iupac{background:var(--iupac-bg);color:var(--iupac-ink);font-weight:750;border-bottom:2px solid #ca8a04;border-radius:2px}
+
+.charts svg{display:block;width:100%;height:290px}
+.legend{display:flex;gap:20px;flex-wrap:wrap;font-size:13.5px;margin:6px 0}
+.legend span:before{content:'';display:inline-block;width:22px;height:3px;margin:0 7px 4px 0;background:var(--bulk)}
+.legend .a:before{background:var(--a)}
+.legend .b:before{background:var(--b)}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:10px 0 14px}
+.metric-card{padding:11px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel-alt)}
+.metric-card strong{display:block;font-size:22px;margin:2px 0}
+.metric-card.cal610 strong{color:var(--a-ink)}
+.metric-card.cy5 strong{color:var(--b-ink)}
+.heat{width:100%;height:300px;display:block}
+summary{cursor:pointer;font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:13.5px;margin-top:8px}
+td,th{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:600;font-size:12.5px}
+.overflow{overflow-x:auto}
+@media(max-width:640px){main{padding:12px}section{padding:14px}h1{font-size:22px}.charts svg{height:250px}}
+</style>
+</head>
+<body>
+<main id="lidar-model">
+  <div class="tag">3D LIDAR TYM · ITS Prober Highlighter &amp; Exploratory Melt Predictor · v0.2 (LidarHRM v0.1 core)</div>
+  <h1>TYM ITS Prober Highlighter &amp; Melt Predictor</h1>
+  <p class="muted">Paste any fungal ITS / rDNA sequence (raw or single/multi-FASTA) to automatically locate and highlight TYM LIDAR prober binding cores (CAL610 forward &amp; Cy5 reverse), extract the modeled amplicon, and predict full-duplex and prober-span melt curves. Runs entirely in your browser; no sequence upload.</p>
+
+  <section>
+    <h2>1. Paste ITS sequence or load an example</h2>
+    <div class="row" style="margin-bottom:10px">
+      <label class="wide">Quick-load example
+        <select id="example-select"></select>
+      </label>
+      <label id="record-wrap" class="wide" hidden>Multi-FASTA record (<span id="record-count">0</span>)
+        <select id="record-select"></select>
+      </label>
+    </div>
+    <label for="seq">DNA sequence (raw or FASTA; multi-FASTA and IUPAC ambiguity codes supported)</label>
+    <textarea id="seq" class="seq" spellcheck="false" placeholder="Paste raw DNA or FASTA (&gt;header&#10;ATCGATGAAGAACGCAGC...)"></textarea>
+    <p id="seq-info" class="muted tiny"></p>
+
+    <div class="row" style="margin-top:10px">
+      <label class="narrow">Max mismatches
+        <input id="max-mm" type="number" value="4" min="0" max="8" step="1">
+      </label>
+      <label>Reporter span mode
+        <select id="span-mode">
+          <option value="core">Detected prober binding cores (18–20 bp)</option>
+          <option value="window100">100 bp terminal windows (TYM Fig. 9)</option>
+          <option value="manual">Manual reporter coordinates</option>
+        </select>
+      </label>
+      <label>IUPAC ambiguity resolution
+        <select id="iupac-mode">
+          <option value="first">First standard base (S→C, M→A, R→A, Y→C)</option>
+          <option value="gc">GC-rich upper Tm bound (S→G, M→C, R→G, Y→C)</option>
+          <option value="at">AT-rich lower Tm bound (S→C, M→A, R→A, Y→T)</option>
+        </select>
+      </label>
+      <label class="inline-check" title="If a TYM prober matches on the reverse-complement strand, automatically orient the sequence to 5′→3′ CAL610 sense">
+        <input id="auto-orient" type="checkbox" checked> Auto-orient to 5′→3′ sense
+      </label>
+    </div>
+
+    <div id="orient-banner" class="banner info" hidden></div>
+    <div id="iupac-banner" class="banner warn" hidden></div>
+    <div id="prober-cards" class="prober-cards" aria-label="Detected TYM prober binding sites"></div>
+
+    <h3>Highlighted sequence view</h3>
+    <div class="seq-legend">
+      <span><span class="swatch cal610"></span>CAL610 forward core (<code class="mono">ATCGATGAAGAACGCAGC</code>)</span>
+      <span><span class="swatch cy5"></span>Cy5 reverse core (sense <code class="mono">TGAAGCGGCAARAGCTCAAA</code>)</span>
+      <span><span class="swatch mm"></span>Prober mismatch</span>
+      <span><span class="swatch iupac"></span>IUPAC ambiguity base</span>
+      <span><span class="swatch amp"></span>Active modeled amplicon (dimmed outside window)</span>
+    </div>
+    <div id="seq-viewer" class="seq-viewer" aria-label="Color-coded sequence with TYM probers highlighted"></div>
+  </section>
+
+  <section>
+    <h2>2. Modeled amplicon &amp; HRM reporter spans</h2>
+    <p class="tiny muted">The LidarHRM helix-coil core models 8–500 bp A/C/G/T amplicons. When a pasted ITS record exceeds 500 bp or matches TYM probers, the amplicon window is automatically set from the detected probers and can be adjusted below.</p>
+    <div class="row">
+      <label class="narrow">Amplicon start (bp)
+        <input id="amp-start" type="number" value="1" min="1">
+      </label>
+      <label class="narrow">Amplicon end (bp)
+        <input id="amp-end" type="number" value="210" min="1">
+      </label>
+      <button type="button" id="btn-autofit">Auto-fit to TYM probers</button>
+      <button type="button" id="btn-fullseq">Use full sequence</button>
+    </div>
+    <p id="amp-info" class="tiny muted"></p>
+
+    <div class="row" style="margin-top:10px">
+      <label>Reporter A label<input id="name-a" value="CAL610"></label>
+      <label class="narrow">A start (amplicon bp)<input id="a1" type="number" value="1" min="1"></label>
+      <label class="narrow">A end (amplicon bp)<input id="a2" type="number" value="18" min="1"></label>
+      <label>Reporter B label<input id="name-b" value="Cy5"></label>
+      <label class="narrow">B start (amplicon bp)<input id="b1" type="number" value="191" min="1"></label>
+      <label class="narrow">B end (amplicon bp)<input id="b2" type="number" value="210" min="1"></label>
+    </div>
+    <p class="tiny muted">Inclusive 1-based coordinates within the extracted amplicon. Reverse-strand labels are mapped onto the displayed sense strand.</p>
+
+    <details style="margin-top:10px">
+      <summary>Model assumptions &amp; parameters (LidarHRM v0.1)</summary>
+      <div class="row" style="margin-top:12px">
+        <label>Na-only model salt (mM)<input id="salt" type="number" value="100" min="1" max="1000"></label>
+        <label>Boundary penalty J (kcal/mol)<input id="j" type="number" value="3" min="0" max="6" step="0.25"></label>
+        <label>Loop exponent c<input id="loop" type="number" value="1.8" min="0" max="3" step="0.1"></label>
+        <label>Shared display offset (°C)<input id="offset" type="number" value="0" min="-20" max="20" step="0.25"></label>
+      </div>
+      <p class="tiny muted">Default salt (100 mM Na⁺) and cooperativity (J = 3 kcal/mol, c = 1.8) are illustrative, not measured LyoLuna composition. No Mg²⁺, dye, or concentration model is applied. For reference, archived Plate 82/84 empirical calibration shifts in the plate viewer were −1.4 °C (CAL610), −2.7 °C (Cy5), and −4.5 °C (SYBR warm-interior).</p>
+    </details>
+
+    <div class="row" style="margin-top:14px">
+      <button type="button" class="primary" id="run">Calculate melt</button>
+      <button type="button" id="reset">Reset to synthetic demo</button>
+      <button type="button" id="export-curves">Export curves (CSV)</button>
+      <button type="button" id="export-map">Export opening map (CSV)</button>
+      <button type="button" id="export-json">Export model + results (JSON)</button>
+    </div>
+    <p id="error" class="error" role="alert"></p>
+    <p id="status" class="tiny muted" aria-live="polite"></p>
+  </section>
+
+  <section>
+    <h2>3. Modeled melt transitions</h2>
+    <div class="metrics" id="metrics"></div>
+    <div class="overflow">
+      <table aria-label="Predicted melt peak summary">
+        <thead>
+          <tr>
+            <th>Channel / Trace</th>
+            <th>Amplicon span (bp)</th>
+            <th>Primary peak Tm (°C)</th>
+            <th>Peak height (−dP/dT)</th>
+            <th>Secondary peaks (≥10% max)</th>
+          </tr>
+        </thead>
+        <tbody id="peak-table"></tbody>
+      </table>
+    </div>
+    <p id="reference" class="tiny muted" style="margin-top:10px"></p>
+
+    <div class="legend">
+      <span>Whole duplex (SYBR proxy)</span>
+      <span class="a" id="legend-a">CAL610 span</span>
+      <span class="b" id="legend-b">Cy5 span</span>
+    </div>
+    <div class="charts"><svg id="derivative" role="img" aria-label="Negative derivative of mean pairing probabilities against model temperature"></svg></div>
+    <p class="tiny muted">Signed −d(pairing probability)/dT; curves are theoretical pairing-probability proxies, not RFU. Dashed lines mark primary predicted peaks.</p>
+    <div class="charts"><svg id="curves" role="img" aria-label="Mean pairing probabilities against model temperature"></svg></div>
+  </section>
+
+  <section>
+    <h2>4. Where the duplex opens</h2>
+    <canvas class="heat" id="heat" role="img" aria-label="Modeled opening probability by sequence position and temperature"></canvas>
+    <p class="tiny muted">Light = paired · dark = open. Colored guides mark Reporter A (CAL610) and Reporter B (Cy5) spans. Temperature increases downward.</p>
+    <label for="temperature">Inspect temperature: <strong id="temperature-label"></strong></label>
+    <input id="temperature" type="range" min="0" max="240" value="144" step="1">
+    <div class="charts"><svg id="profile" role="img" aria-label="Opening probability across the sequence at the selected temperature"></svg></div>
+  </section>
+</main>
+
+<script>
+/* LIDAR exploratory helix-coil model v0.1. Original implementation.
+ * NOT a reproduction of uMELT, MELTSIM or UNAFold. See MODEL.txt.
+ */
+const LidarHRM = (() => {
+  const R = 0.00198720425864083;
+  const NN = {AA:[-7.9,-22.2],TT:[-7.9,-22.2],AT:[-7.2,-20.4],TA:[-7.2,-21.3],CA:[-8.5,-22.7],TG:[-8.5,-22.7],GT:[-8.4,-22.4],AC:[-8.4,-22.4],CT:[-7.8,-21.0],AG:[-7.8,-21.0],GA:[-8.2,-22.2],TC:[-8.2,-22.2],CG:[-10.6,-27.2],GC:[-9.8,-24.4],GG:[-8.0,-19.9],CC:[-8.0,-19.9]};
+  function clean(input) {
+    const s=input.split(/\r?\n/).filter(x=>!x.startsWith('>')).join('').replace(/\s/g,'').toUpperCase();
+    if(!/^[ACGT]{8,500}$/.test(s))throw Error('Enter one unmodified A/C/G/T sequence, 8–500 bases. FASTA header and whitespace are allowed.');
+    return s;
+  }
+  const add=(a,b)=>a===-Infinity?b:b===-Infinity?a:Math.max(a,b)+Math.log1p(Math.exp(-Math.abs(a-b)));
+  function fields(seq,temp,salt) {
+    const T=temp+273.15, g=new Float64Array(seq.length);
+    for(let i=0;i<seq.length-1;i++) {
+      const [h,s]=NN[seq.slice(i,i+2)];
+      const v=h-T*(s+0.368*Math.log(salt/1000))/1000;
+      g[i]+=v/2; g[i+1]+=v/2;
+    }
+    return g;
+  }
+  function at(seq,temp,salt=100,J=3,c=1.8) {
+    if(!(temp>-273.15&&salt>0&&J>=0&&c>=0))throw Error('Invalid model parameter.');
+    const n=seq.length, rt=R*(temp+273.15), g=fields(seq,temp,salt);
+    const w=Float64Array.from(g,x=>-x/rt), a=new Float64Array(n), b=new Float64Array(n), gap=new Float64Array(n);
+    const tail=-J/rt;
+    for(let l=1;l<n;l++)gap[l]=-2*J/rt-c*Math.log(l);
+    for(let i=0;i<n;i++) {
+      let s=i===0?0:tail;
+      if(i)s=add(s,a[i-1]);
+      for(let j=0;j<i-1;j++)s=add(s,a[j]+gap[i-j-1]);
+      a[i]=w[i]+s;
+    }
+    for(let i=n-1;i>=0;i--) {
+      let s=i===n-1?0:tail;
+      if(i<n-1)s=add(s,b[i+1]);
+      for(let j=i+2;j<n;j++)s=add(s,b[j]+gap[j-i-1]);
+      b[i]=w[i]+s;
+    }
+    let z=0; // Entirely open configuration, weight 1; no concentration term.
+    for(let i=0;i<n;i++)z=add(z,a[i]+(i===n-1?0:tail));
+    const paired=Array.from(a,(v,i)=>Math.min(1,Math.max(0,Math.exp(v+b[i]-w[i]-z))));
+    return {paired,logZ:z,allOpen:Math.exp(-z)};
+  }
+  function derivative(y,dt) {
+    return y.map((v,i)=>i===0?-(y[1]-v)/dt:i===y.length-1?-(v-y[i-1])/dt:-(y[i+1]-y[i-1])/(2*dt));
+  }
+  function peaks(t,d) {
+    const max=Math.max(...d), out=[];
+    for(let i=1;i<d.length-1;i++)if(d[i]>=d[i-1]&&d[i]>d[i+1]&&d[i]>=max*.1)out.push({temperature_C:t[i],height:d[i]});
+    return out.sort((a,b)=>b.height-a.height);
+  }
+  function run(input,opts={}) {
+    const seq=clean(input),n=seq.length;
+    const p={salt:100,J:3,c:1.8,tmin:40,tmax:100,dt:.25,offset:0,spans:[[1,Math.min(14,n)],[Math.max(1,n-20),n-1]],...opts};
+    if(![p.salt,p.J,p.c,p.tmin,p.tmax,p.dt,p.offset].every(Number.isFinite)||p.salt<1||p.salt>1000||p.J<0||p.J>6||p.c<0||p.c>3||p.dt<.1||p.tmin>=p.tmax||p.tmin<0||p.tmax>120)throw Error('Model parameters outside supported bounds.');
+    if(!p.spans.every(s=>s.length===2&&s.every(Number.isInteger)&&s[0]>=1&&s[1]<=n&&s[0]<=s[1]))throw Error('Reporter spans must be inclusive 1-based coordinates within the sequence.');
+    const temps=[],matrix=[],curves=[[],[],[]];
+    for(let k=0;k<=Math.round((p.tmax-p.tmin)/p.dt);k++) {
+      const t=p.tmin+k*p.dt, q=at(seq,t,p.salt,p.J,p.c).paired;
+      temps.push(t+p.offset);matrix.push(q);
+      curves[0].push(q.reduce((a,b)=>a+b,0)/n);
+      p.spans.forEach(([l,r],j)=>curves[j+1].push(q.slice(l-1,r).reduce((a,b)=>a+b,0)/(r-l+1)));
+    }
+    const derivatives=curves.map(q=>derivative(q,p.dt));
+    return {version:'0.1-exploratory',sequence:seq,parameters:p,temps,matrix,curves,derivatives,peaks:derivatives.map(d=>peaks(temps,d))};
+  }
+  return {NN,R,clean,fields,at,run,derivative,peaks};
+})();
+if(typeof module!=='undefined')module.exports=LidarHRM;
+
+// Exact TYM LIDAR prober binding cores from TYM_84_Plate_Viewer_with_ITS.html (itsData.primerSites)
+const TYM_PROBERS = [
+  {
+    id: 'cal610',
+    dye: 'CAL610',
+    label: 'CAL610 forward',
+    region: '5.8S rRNA (ITS3)',
+    expected: 'ATCGATGAAGAACGCAGC',
+    displayExpected: 'ATCGATGAAGAACGCAGC',
+    orientation: 'forward',
+  },
+  {
+    id: 'cy5',
+    dye: 'Cy5',
+    label: 'Cy5 reverse',
+    region: '28S LSU rRNA',
+    expected: 'TGAAGCGGCAARAGCTCAAA',
+    displayExpected: 'TTTGAGCTYTTGCCGCTTCA',
+    orientation: 'reverse',
+  },
+];
+
+const IUPAC = {
+  A:'A', C:'C', G:'G', T:'T',
+  R:'AG', Y:'CT', S:'CG', W:'AT', K:'GT', M:'AC',
+  B:'CGT', D:'AGT', H:'ACT', V:'ACG', N:'ACGT',
+};
+const RC_MAP = {
+  A:'T', T:'A', C:'G', G:'C',
+  R:'Y', Y:'R', S:'S', W:'W', K:'M', M:'K',
+  B:'V', V:'B', D:'H', H:'D', N:'N',
+};
+const IUPAC_RESOLVE = {
+  first: { R:'A', Y:'C', S:'C', W:'A', K:'G', M:'A', B:'C', D:'A', H:'A', V:'A', N:'A' },
+  gc:    { R:'G', Y:'C', S:'G', W:'A', K:'G', M:'C', B:'G', D:'G', H:'C', V:'G', N:'G' },
+  at:    { R:'A', Y:'T', S:'C', W:'A', K:'T', M:'A', B:'T', D:'A', H:'A', V:'A', N:'A' },
+};
+
+const EXAMPLES = [{"key":"nr130691","group":"Candida & Dermatophyte ITS Panel (7)","label":"Candida glabrata (Nakaseomyces glabratus) · NR_130691.1 (707 bp)","fasta":">NR_130691.1 Nakaseomyces glabratus NRRL Y-65 ITS region; from TYPE material\nTAAGTGCGCGGTTGGTGGGTGTTCTGCAGTGGGGGGAGGGAGCCGACAAAGACCTGGGAGTGTGCGTGGA\nTCTCTCTATTCCAAAGGAGGTGTTTTATCACACGACTCGACACTTTCTAATTACTACACACAGTGGAGTT\nTACTTTACTACTATTCTTTTGTTCGTTGGGGGAACGCTCTCTTTCGGGGGGGAGTTCTCCCAGTGGATGC\nAAACACAAACAAATATTTTTTTAAACTAATTCAGTCAACACAAGATTTCTTTTAGTAGAAAACAACTTCA\nAAACTTTCAACAATGGATCTCTTGGTTCTCGCATCGATGAAGAACGCAGCGAAATGCGATACGTAATGTG\nAATTGCAGAATTCCGTGAATCATCGAATCTTTGAACGCACATTGCGCCCTCTGGTATTCCGGGGGGCATG\nCCTGTTTGAGCGTCATTTCCTTCTCAAACACATTGTGTTTGGTAGTGAGTGATACTCGTTTTTGAGTTAA\nCTTGAAATTGTAGGCCATATCAGTATGTGGGACACGAGCGCAAGCTTCTCTATTAATCTGCTGCTCGTTT\nGCGCGAGCGGCGGGGGTTAATACTGTATTAGGTTTTACCAACTCGGTGTTGATCTAGGGAGGGATAAGTG\nAGTGTTTTGTGCGTGCTGGGCAGACAGACGTCTTTAAGTTTGACCTCAAATCAGGTAGGGTTACCCGCTG\nAACTTAA"},{"key":"nr130673","group":"Candida & Dermatophyte ITS Panel (7)","label":"Candida parapsilosis (Lodderomyces parapsilosis) · NR_130673.1 (520 bp)","fasta":">NR_130673.1 Lodderomyces parapsilosis ATCC 22019 ITS region; from TYPE material\nTCCGTAGGTGAACCTGCGGAAGGATCATTACAGAATGAAAAGTGCTTAACTGCATTTTTTCTTACACATG\nTGTTTTTCTTTTTTTGAAAACTTTGCTTTGGTAGGCCTTCTATATGGGGCCTGCCAGAGATTAAACTCAA\nCCAAATTTTATTTAATGTCAACCGATTATTTAATAGTCAAAACTTTCAACAACGGATCTCTTGGTTCTCG\nCATCGATGAAGAACGCAGCGAAATGCGATAAGTAATATGAATTGCAGATATTCGTGAATCATCGAATCTT\nTGAACGCACATTGCGCCCTTTGGTATTCCAAAGGGCATGCCTGTTTGAGCGTCATTTCTCCCTCAAACCC\nTCGGGTTTGGTGTTGAGCGATACGCTGGGTTTGCTTGAAAGAAAGGCGGAGTATAAACTAATGGATAGGT\nTTTTTCCACTCATTGGTACAAACTCCAAAACTTCTTCCAAATTCGACCTCAAATCAGGTAGGACTACCCG\nCTGAACTTAAGCATATCAATAAGCGGAGGA"},{"key":"nr111250","group":"Candida & Dermatophyte ITS Panel (7)","label":"Candida tropicalis · NR_111250.1 (493 bp)","fasta":">NR_111250.1 Candida tropicalis CBS 94 ITS region; from TYPE material\nAAGGATCATTACTGATTTGCTTAATTGCACCACATGTGTTTTTTATTGAACAAATTTCTTTGGTGGCGGG\nAGCAATCCTACCGCCAGAGGTTATAACTAAACCAAACTTTTTATTTACAGTCAAACTTGATTTATTATTA\nCAATAGTCAAAACTTTCAACAACGGATCTCTTGGTTCTCGCATCGATGAAGAACGCAGCGAAATGCGATA\nCGTAATATGAATTGCAGATATTCGTGAATCATCGAATCTTTGAACGCACATTGCGCCCTTTGGTATTCCA\nAAGGGCATGCCTGTTTGAGCGTCATTTCTCCCTCAAACCCCCGGGTTTGGTGTTGAGCAATACGCTAGGT\nTTGTTTGAAAGAATTTAACGTGGAAACTTATTTTAAGCGACTTAGGTTTATCCAAAAACGCTTATTTTGC\nTAGTGGCCACCACAATTTATTTCATAACTTTGACCTCAAATCAGGTAGGACTACCCGCTGAACTTAAGCA\nTAT"},{"key":"nr131275","group":"Candida & Dermatophyte ITS Panel (7)","label":"Epidermophyton floccosum · NR_131275.1 (780 bp)","fasta":">NR_131275.1 Epidermophyton floccosum ATCC 26072 ITS region; from TYPE material\nTCCGTAGGTGAACCTGCGGAAGGATCATTAACGCGCAGGCCGCAGTCGGCCCGTCCCCCTTCTCTCTGAA\nTGCTGGACGGTGTCGCCGGCCACACGCCCATTCTTGTCTACACTACCCGGTTGCCTCGGCGGGCCGCGCC\nCCCTAGGCTGCAGTGTCGCTGCAGCGTCTCGGGGGGGCCGTTCGGGGGATGGAGAAGGATGCCCCGGCGG\nGGTTGATCGCTCCCCCACCCCTGGACAGCGCTCGCCGAAGGAGTGATTCTCAGAAATTCTACGAAATCTC\nCATAGGTGGTTCAGTCTGAGCGTTGGCAAGCAAAAACCAGTCAAAACTTTCAACAACGGATCTCTTGGTT\nCCGGCATCGATGAAGAACGCAGCGAAATGCGATAAGTAATGTGAATTGCAGAATTCCGTGAATCATCGAA\nTCTTTGAACGCACATTGCGCCCTCTGGTATTCCGGGGGGCATGCCTGTTCGAGCGTCATTTCAACCCCTC\nAAGCCCGGCTTGTGTGATGGACGACCGTCCGACCGCCTTTGCATCCCCCGTTCCACCGGGAGAGGAGAAA\nGGTGGAGGGGACGCGCCCGAAAAGCAGTGGCCAGGCCGCGATTCCGGGCCCCTGGGCGAATGGGCAACAA\nAACCAGCGCCTTCAGGACCGGCCGGCTCTCTGGCCCTAGTTTCCGTCGGGAGGACGAAAGGGGGCGACCC\nCTCTCTCCCCTCCGCATTCAGGTTGACCTCGGATCAGGTAGGGATACCCGCTGAACTTAAGCATATCAAT\nAAGCGGAGGA"},{"key":"nr144900","group":"Candida & Dermatophyte ITS Panel (7)","label":"Trichophyton interdigitale · NR_144900.1 (639 bp)","fasta":">NR_144900.1 Trichophyton interdigitale CBS 428.63 ITS region; from TYPE material\nCCTTCCGTAGGTGAACCTGCGGAAGGATCATTAGCGCGCAGGCCGGAGGCTGGCCCCCCACGATAGGGCC\nAAACGTCCGTCAGGGGTGAGCAGATGTGCGCCGGCCGTACCGCCCCATTCTTGTCTACATTACTCGGTTG\nCCTCGGCGGGCCGCGCTCTCCCAGGAGAGCCGTTCGGCGAGCCTCTCTTTAGTGGCTAAACGCTGGACCG\nCGCCCGCCGGAGGACAGACGCAAAAAAATTCTTTCAGAAGAGCTGTCAGTCTGAGCGTTAGCAAGCAAAA\nATCAGTTAAAACTTTCAACAACGGATCTCTTGGTTCCGGCATCGATGAAGAACGCAGCGAAATGCGATAA\nGTAATGTGAATTGCAGAATTCCGTGAATCATCGAATCTTTGAACGCACATTGCGCCCCCTGGCATTCCGG\nGGGGCATGCCTGTTCGAGCGTCATTTCAGCCCCTCAAGCCCGGCTTGTGTGATGGACGACCGTCCGGCGC\nCCCCGTCTTTGGGGGTGCGGGACGCGCCCGAAAAGCAGTGGCCAGGCCGCGATTCCGGCTTCCTAGGCGA\nATGGGCAACAAACCAGCGCCTCCAGGACCGGCCGCCCTGGCCTCAAAATCTGTTTTATACTTATCAGGTG\nACCTCGATC"},{"key":"nr131330","group":"Candida & Dermatophyte ITS Panel (7)","label":"Trichophyton rubrum · NR_131330.1 (727 bp)","fasta":">NR_131330.1 Trichophyton rubrum CBS 392.58 ITS region; from TYPE material\nAAGTAAAAGTCGTAACAAGGTTTCCGTAGGTGAACCTGCGGAAGGATCATTAACGCGCAGGCCGGAGGCT\nGGCCCCCCACGATAGGGACCGACGTTCCATCAGGGGTGAGCAGACGTGCGCCGGCCGTACGCCCCCATTC\nTTGTCTACCTCACCCGGTTGCCTCGGCGGGCCGCGCTCCCCCTGCCAGGGAGAGCCGTCCGGCGGGCCCC\nTTCTGGGAGCCTCGAGCCGGACCGCGCCCGCCGGAGGACAGACACCAAGAAAAAATTCTCTGAAGAGCTG\nTCAGTCTGAGCGTTTAGCAAGCACAATCAGTTAAAACTTTCAACAACGGATCTCTTGGTTCCGGCATCGA\nTGAAGAACGCAGCGAAATGCGATAAGTAATGTGAATTGCAGAATTCCGTGAATCATCGAATCTTTGAACG\nCACATTGCGCCCTCTGGCATTCCGGGGGGCATGCCTGTTCGAGCGTCATTTCAACCCCTCAAGCCCGGCT\nTGTGTGATGGACGACCGTCCGGCCCCTCCCTTCGGGGGCGGGACGCGCCCGAAAAGCAGTGGCCAGGCCG\nCGATTCCGGCTTCCTAGGCGAATGGGCAGCCAATTCAGCGCCCTCAGGACCGGCCGCCCTGGCCCCAATC\nTTTATATATATATATATCTTTTCAGGTTGACCTCGGATCAGGTAGGGATACCCGCTGAACTTAAGCATAT\nCAATAAGCGGAGGAAAAGAAACCAACC"},{"key":"jx122372","group":"Candida & Dermatophyte ITS Panel (7)","label":"Trichophyton violaceum · JX122372.1 (637 bp)","fasta":">JX122372.1 Trichophyton violaceum isolate CBS 374.92 18S ribosomal RNA gene, partial sequence; internal transcribed spacer 1, 5.8S ribosomal RNA gene, and internal transcribed spacer 2, complete sequence; and 28S ribosomal RNA gene, partial sequence\nGGAAGGATCATTAACGCGCAGGCCGGAGGCTGGCCCCCCACGATAGGGACCGACGTTCCATCAGGGGTGA\nGCAGACGTGCGCCGGCCGTACGCCCCCATTCTTGTCTACCTCACCCGGTTGCCTCGGCGGGCCGCGCTCC\nCCCTGCCAGGGAGAGCCGTCCGGCGGGCCCCTTCTGGGGGCCTCGAGCCGGACCGCGCCCGCCGGAGGAC\nAGACACCAAGGAAAATTCTCTGAAGGGCTGTCAGTSTGAGCGTTTAGCAAGCACAATCAGTTAAAAACTT\nTCAACAACGGATCTCTTGGTTCCGGCATCGATGAAGAACGCAGCGAAATGCGATAAGTAATGTGAATTGC\nAGAATTCCGTGAATCATMGAATCTTTGAACGCACATTGCGCCCTCTGGCATTCCGGGGGGCATGCCTGTT\nCGAGCGTCATTTCAACCCCTCAAGCCCGGCTTGTGTGATGGACGACCGTCCGGCCCCTCCCTTCGGGGGC\nGGGACGCGCCCGAAAAGCAGTGGCCAGGCCGCGATTCCGGCTTCCTGGGCGAATGGGCAGCCAAACCAGC\nGCCCTCAGGACCGGCCGCCCTGGCCCCAATCTTTATATATATATATATATATATATATCTTTCAGGTGAC\nCTCGATC"},{"key":"all7","group":"Candida & Dermatophyte ITS Panel (7)","label":"All 7 panel accessions (multi-FASTA batch)","fasta":">NR_130691.1 Nakaseomyces glabratus NRRL Y-65 ITS region; from TYPE material\nTAAGTGCGCGGTTGGTGGGTGTTCTGCAGTGGGGGGAGGGAGCCGACAAAGACCTGGGAGTGTGCGTGGA\nTCTCTCTATTCCAAAGGAGGTGTTTTATCACACGACTCGACACTTTCTAATTACTACACACAGTGGAGTT\nTACTTTACTACTATTCTTTTGTTCGTTGGGGGAACGCTCTCTTTCGGGGGGGAGTTCTCCCAGTGGATGC\nAAACACAAACAAATATTTTTTTAAACTAATTCAGTCAACACAAGATTTCTTTTAGTAGAAAACAACTTCA\nAAACTTTCAACAATGGATCTCTTGGTTCTCGCATCGATGAAGAACGCAGCGAAATGCGATACGTAATGTG\nAATTGCAGAATTCCGTGAATCATCGAATCTTTGAACGCACATTGCGCCCTCTGGTATTCCGGGGGGCATG\nCCTGTTTGAGCGTCATTTCCTTCTCAAACACATTGTGTTTGGTAGTGAGTGATACTCGTTTTTGAGTTAA\nCTTGAAATTGTAGGCCATATCAGTATGTGGGACACGAGCGCAAGCTTCTCTATTAATCTGCTGCTCGTTT\nGCGCGAGCGGCGGGGGTTAATACTGTATTAGGTTTTACCAACTCGGTGTTGATCTAGGGAGGGATAAGTG\nAGTGTTTTGTGCGTGCTGGGCAGACAGACGTCTTTAAGTTTGACCTCAAATCAGGTAGGGTTACCCGCTG\nAACTTAA\n\n>NR_130673.1 Lodderomyces parapsilosis ATCC 22019 ITS region; from TYPE material\nTCCGTAGGTGAACCTGCGGAAGGATCATTACAGAATGAAAAGTGCTTAACTGCATTTTTTCTTACACATG\nTGTTTTTCTTTTTTTGAAAACTTTGCTTTGGTAGGCCTTCTATATGGGGCCTGCCAGAGATTAAACTCAA\nCCAAATTTTATTTAATGTCAACCGATTATTTAATAGTCAAAACTTTCAACAACGGATCTCTTGGTTCTCG\nCATCGATGAAGAACGCAGCGAAATGCGATAAGTAATATGAATTGCAGATATTCGTGAATCATCGAATCTT\nTGAACGCACATTGCGCCCTTTGGTATTCCAAAGGGCATGCCTGTTTGAGCGTCATTTCTCCCTCAAACCC\nTCGGGTTTGGTGTTGAGCGATACGCTGGGTTTGCTTGAAAGAAAGGCGGAGTATAAACTAATGGATAGGT\nTTTTTCCACTCATTGGTACAAACTCCAAAACTTCTTCCAAATTCGACCTCAAATCAGGTAGGACTACCCG\nCTGAACTTAAGCATATCAATAAGCGGAGGA\n\n>NR_111250.1 Candida tropicalis CBS 94 ITS region; from TYPE material\nAAGGATCATTACTGATTTGCTTAATTGCACCACATGTGTTTTTTATTGAACAAATTTCTTTGGTGGCGGG\nAGCAATCCTACCGCCAGAGGTTATAACTAAACCAAACTTTTTATTTACAGTCAAACTTGATTTATTATTA\nCAATAGTCAAAACTTTCAACAACGGATCTCTTGGTTCTCGCATCGATGAAGAACGCAGCGAAATGCGATA\nCGTAATATGAATTGCAGATATTCGTGAATCATCGAATCTTTGAACGCACATTGCGCCCTTTGGTATTCCA\nAAGGGCATGCCTGTTTGAGCGTCATTTCTCCCTCAAACCCCCGGGTTTGGTGTTGAGCAATACGCTAGGT\nTTGTTTGAAAGAATTTAACGTGGAAACTTATTTTAAGCGACTTAGGTTTATCCAAAAACGCTTATTTTGC\nTAGTGGCCACCACAATTTATTTCATAACTTTGACCTCAAATCAGGTAGGACTACCCGCTGAACTTAAGCA\nTAT\n\n>NR_131275.1 Epidermophyton floccosum ATCC 26072 ITS region; from TYPE material\nTCCGTAGGTGAACCTGCGGAAGGATCATTAACGCGCAGGCCGCAGTCGGCCCGTCCCCCTTCTCTCTGAA\nTGCTGGACGGTGTCGCCGGCCACACGCCCATTCTTGTCTACACTACCCGGTTGCCTCGGCGGGCCGCGCC\nCCCTAGGCTGCAGTGTCGCTGCAGCGTCTCGGGGGGGCCGTTCGGGGGATGGAGAAGGATGCCCCGGCGG\nGGTTGATCGCTCCCCCACCCCTGGACAGCGCTCGCCGAAGGAGTGATTCTCAGAAATTCTACGAAATCTC\nCATAGGTGGTTCAGTCTGAGCGTTGGCAAGCAAAAACCAGTCAAAACTTTCAACAACGGATCTCTTGGTT\nCCGGCATCGATGAAGAACGCAGCGAAATGCGATAAGTAATGTGAATTGCAGAATTCCGTGAATCATCGAA\nTCTTTGAACGCACATTGCGCCCTCTGGTATTCCGGGGGGCATGCCTGTTCGAGCGTCATTTCAACCCCTC\nAAGCCCGGCTTGTGTGATGGACGACCGTCCGACCGCCTTTGCATCCCCCGTTCCACCGGGAGAGGAGAAA\nGGTGGAGGGGACGCGCCCGAAAAGCAGTGGCCAGGCCGCGATTCCGGGCCCCTGGGCGAATGGGCAACAA\nAACCAGCGCCTTCAGGACCGGCCGGCTCTCTGGCCCTAGTTTCCGTCGGGAGGACGAAAGGGGGCGACCC\nCTCTCTCCCCTCCGCATTCAGGTTGACCTCGGATCAGGTAGGGATACCCGCTGAACTTAAGCATATCAAT\nAAGCGGAGGA\n\n>NR_144900.1 Trichophyton interdigitale CBS 428.63 ITS region; from TYPE material\nCCTTCCGTAGGTGAACCTGCGGAAGGATCATTAGCGCGCAGGCCGGAGGCTGGCCCCCCACGATAGGGCC\nAAACGTCCGTCAGGGGTGAGCAGATGTGCGCCGGCCGTACCGCCCCATTCTTGTCTACATTACTCGGTTG\nCCTCGGCGGGCCGCGCTCTCCCAGGAGAGCCGTTCGGCGAGCCTCTCTTTAGTGGCTAAACGCTGGACCG\nCGCCCGCCGGAGGACAGACGCAAAAAAATTCTTTCAGAAGAGCTGTCAGTCTGAGCGTTAGCAAGCAAAA\nATCAGTTAAAACTTTCAACAACGGATCTCTTGGTTCCGGCATCGATGAAGAACGCAGCGAAATGCGATAA\nGTAATGTGAATTGCAGAATTCCGTGAATCATCGAATCTTTGAACGCACATTGCGCCCCCTGGCATTCCGG\nGGGGCATGCCTGTTCGAGCGTCATTTCAGCCCCTCAAGCCCGGCTTGTGTGATGGACGACCGTCCGGCGC\nCCCCGTCTTTGGGGGTGCGGGACGCGCCCGAAAAGCAGTGGCCAGGCCGCGATTCCGGCTTCCTAGGCGA\nATGGGCAACAAACCAGCGCCTCCAGGACCGGCCGCCCTGGCCTCAAAATCTGTTTTATACTTATCAGGTG\nACCTCGATC\n\n>NR_131330.1 Trichophyton rubrum CBS 392.58 ITS region; from TYPE material\nAAGTAAAAGTCGTAACAAGGTTTCCGTAGGTGAACCTGCGGAAGGATCATTAACGCGCAGGCCGGAGGCT\nGGCCCCCCACGATAGGGACCGACGTTCCATCAGGGGTGAGCAGACGTGCGCCGGCCGTACGCCCCCATTC\nTTGTCTACCTCACCCGGTTGCCTCGGCGGGCCGCGCTCCCCCTGCCAGGGAGAGCCGTCCGGCGGGCCCC\nTTCTGGGAGCCTCGAGCCGGACCGCGCCCGCCGGAGGACAGACACCAAGAAAAAATTCTCTGAAGAGCTG\nTCAGTCTGAGCGTTTAGCAAGCACAATCAGTTAAAACTTTCAACAACGGATCTCTTGGTTCCGGCATCGA\nTGAAGAACGCAGCGAAATGCGATAAGTAATGTGAATTGCAGAATTCCGTGAATCATCGAATCTTTGAACG\nCACATTGCGCCCTCTGGCATTCCGGGGGGCATGCCTGTTCGAGCGTCATTTCAACCCCTCAAGCCCGGCT\nTGTGTGATGGACGACCGTCCGGCCCCTCCCTTCGGGGGCGGGACGCGCCCGAAAAGCAGTGGCCAGGCCG\nCGATTCCGGCTTCCTAGGCGAATGGGCAGCCAATTCAGCGCCCTCAGGACCGGCCGCCCTGGCCCCAATC\nTTTATATATATATATATCTTTTCAGGTTGACCTCGGATCAGGTAGGGATACCCGCTGAACTTAAGCATAT\nCAATAAGCGGAGGAAAAGAAACCAACC\n\n>JX122372.1 Trichophyton violaceum isolate CBS 374.92 18S ribosomal RNA gene, partial sequence; internal transcribed spacer 1, 5.8S ribosomal RNA gene, and internal transcribed spacer 2, complete sequence; and 28S ribosomal RNA gene, partial sequence\nGGAAGGATCATTAACGCGCAGGCCGGAGGCTGGCCCCCCACGATAGGGACCGACGTTCCATCAGGGGTGA\nGCAGACGTGCGCCGGCCGTACGCCCCCATTCTTGTCTACCTCACCCGGTTGCCTCGGCGGGCCGCGCTCC\nCCCTGCCAGGGAGAGCCGTCCGGCGGGCCCCTTCTGGGGGCCTCGAGCCGGACCGCGCCCGCCGGAGGAC\nAGACACCAAGGAAAATTCTCTGAAGGGCTGTCAGTSTGAGCGTTTAGCAAGCACAATCAGTTAAAAACTT\nTCAACAACGGATCTCTTGGTTCCGGCATCGATGAAGAACGCAGCGAAATGCGATAAGTAATGTGAATTGC\nAGAATTCCGTGAATCATMGAATCTTTGAACGCACATTGCGCCCTCTGGCATTCCGGGGGGCATGCCTGTT\nCGAGCGTCATTTCAACCCCTCAAGCCCGGCTTGTGTGATGGACGACCGTCCGGCCCCTCCCTTCGGGGGC\nGGGACGCGCCCGAAAAGCAGTGGCCAGGCCGCGATTCCGGCTTCCTGGGCGAATGGGCAGCCAAACCAGC\nGCCCTCAGGACCGGCCGCCCTGGCCCCAATCTTTATATATATATATATATATATATATCTTTCAGGTGAC\nCTCGATC"},{"key":"aspergillus","group":"Aspergillus (24)","label":"Aspergillus brasiliensis · ATCC 16404 (1179 bp)","fasta":">ATCC-16404 Aspergillus brasiliensis · ATCC 16404\nGGTTTCCGTAGGTGAACCTGCGGAAGGATCATTACCGAGTGCGGGTCCTTTGGGCCCAACCTCCCATCCG\nTGTCTATTGTACCCTGTTGCTTCGGCGGGCCCGCCGCTTGTCGGCCGCCGGGGGGGCGCCTCTGCCCCCC\nGGGCCCGTGCCCGCCGGAGACCCCAACACGAACCCTGTCTGAAAGCGTGCAGTCTGAGTCGATTGTTTGC\nAATCAGTTAAAACTTTCAACAATGGATCTCTTGGTTCCGGCATCGATGAAGAACGCAGCGAAATGCGATA\nACTAATGTGAATTGCAGAATTCAGTGAATCATCGAGTCTTTGAACGCACATTGCGCCCCCTGGTATTCCG\nGGGGGCATGCCTGTCCGAGCGTCATTGCTGCCCTCAAGCCCGGCTTGTGTGTTGGGTCGCCGTCCCCTCT\nCTCCGGGGGGACGGGCCCGAAAGGCAGCGGCGGCACCGCGTCCGATCCTCGAGCGTATGGGGCTTTGTCA\nCATGCTCTGTAGGATTGGCCGGCGCCTGCCGACGTTTTCCAACCATTCTTTCCAGGTTGACCTCGGATCA\nGGTAGGGATACCCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACCAACCGGGATTGCCTCAG\nTAACGGCGAGTGAAGCGGCAAGAGCTCAAATTTGAAAGCTGGCTCCTTCGGAGTCCGCATTGTAATTTGC\nAGAGGATGCTTTGGGTGCGGCCCCCGTCTAAGTGCCCTGGAACGGGCCGTCAGAGAGGGTGAGAATCCCG\nTCTTGGGCGGGGTGTCCGTGCCCGTGTAAAGCTCCTTCGACGAGTCGAGTTGTTTGGGAATGCAGCTCTA\nAATGGGTGGTAAATTTCATCTAAAGCTAAATACTGGCCGGAGACCGATAGCGCACAAGTAGAGTGATCGA\nAAGATGAAAAGCACTTTGAAAAGAGAGTTAAACAGCACGTGAAATTGTTGAAAGGGAAGCGCTTGCGACC\nAGACTCGCCCGCGGGGTTCAGCCGGCATTCGTGCCGGTGTACTTCCCCGTGGGCGGGCCAGCGTCGGTTT\nGGGCGGCCGGTCAAAGGCCCCTGGAATGTAGTGCCCTCCGGGGCACCTTATAGCCAGGGGTGCAATGCGG\nCCAGCCTGGACCGAGGAACGCGCTTCGGCACGGACGCTGGCATAATGGTCGTAAACGAC"},{"key":"aspergillus-atcc-1007","group":"Aspergillus (24)","label":"Aspergillus clavatus · ATCC 1007 (877 bp)","fasta":">ATCC-1007 Aspergillus clavatus · ATCC 1007\nGCCCTTTGTACACACCGCCCGTCGCTACTACCGATTGAATGGCTCGGTGAGGCCTTCGGACTGGCTCAGG\nGGAGTTGGCAACGACCCCCCAGAGCCGGAAAGTTGGTCAAACCCGGTCATTTAGAGGAAGTAAAAGTCGT\nAACAAGGTTTCCGTAGGTGAACCTGCGGAAGGATCATTACCGAGTGCGGGCCCTCTGGGTCCAACCTCCC\nACCCGTGTTTATCGTACCTTGTTGCTTCGGCGGGCCCGCCGTCTTCGGACGGCCGCCGGGGAGGCCTCCG\nCGCCCCCGGGCCCGCGCCCGCCGAAGACCACAACATGAACTCTGTTCTGAAGTTTTGCAGTCTGAGTTGA\nTTATCATAATCAGTTAAAACTTTCAACAACGGATCTCTTGGTTCCGGCATCGATGAAGAACGCAGCGAAA\nTGCGATAACTAATGTGAATTGCAGAATTCAGTGAATCATCGAGTCTTTGAACGCACATTGCGCCCCCTGG\nTATTCCGGGGGGCATGCCTGTCCGAGCGTCATTGCTGCCCTCAAGCACGGCTTGTGTGTTGGGCCCCCGT\nCCCCGGTTTCCCGGGGACGGGCCCGAAAGGCAGCGGCGGCACCGCGTCCGGTCCTCGAGCGTATGGGGCT\nTTGTCACCCGCTCTTGTAGGGCCGGCCGGCGCCTGTCGACACCAACCCAATTTTTCTAAGGTTGACCTCG\nGATCAGGTAGGGATACCCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACCAACAGGGATTGC\nCTCAGTAACGGCGAGTGAAGCGGCAAGAGCTCAAATTTGAAAGCTGGCTCCTTCGGGGTCCGCATTGTAA\nTTTGCAGAGGATGCTTCGGGCATGGCCCCCGTCTAAG"},{"key":"aspergillus-atcc-9643","group":"Aspergillus (24)","label":"Aspergillus flavus · ATCC 9643 (1136 bp)","fasta":">ATCC-9643 Aspergillus flavus · ATCC 9643\nGCGGAAGGATCATTACCGAGTGTAGGGTTCCTAGCGAGCCCAACCTCCCACCCGTGTTTACTGTACCTTA\nGTTGCTTCGGCGGGCCCGCCATTCATGGCCGCCGGGGGCTCTCAGCCCCGGGCCCGCGCCCGCCGGAGAC\nACCACGAACTCTGTCTGATCTAGTGAAGTCTGAGTTGATTGTATCGCAATCAGTTAAAACTTTCAACAAT\nGGATCTCTTGGTTCCGGCATCGATGAAGAACGCAGCGAAATGCGATAACTAGTGTGAATTGCAGAATTCC\nGTGAATCATCGAGTCTTTGAACGCACATTGCGCCCCCTGGTATTCCGGGGGGCATGCCTGTCCGAGCGTC\nATTGCTGCCCATCAAGCACGGCTTGTGTGTTGGGTCGTCGTCCCCTCTCCGGGGGGGACGGGCCCCAAAG\nGCAGCGGCGGCACCGCGTCCGATCCTCGAGCGTATGGGGCTTTGTCACCCGCTCTGTAGGCCCGGCCGGC\nGCTTGCCGAACGCAAATCAATCTTTTTCCAGGTTGACCTCGGATCAGGTAGGGATACCCGCTGAACTTAA\nGCATATCAATAAGCGGAGGAAAAGAAACCAACCGGGATTGCCTCAGTAACGGCGAGTGAAGCGGCAAGAG\nCTCAAATTTGAAAGCTGGCTCCTTCGGGGTCCGCATTGTAATTTGCAGAGGATGCTTCGGGTGCGGCCCC\nTGTCTAAGTGCCCTGGAACGGGCCGTCAGAGAGGGTGAGAATCCCGTCTGGGATGGGGTGTCCGCGCCCG\nTGTGAAGCTCCTTCGACGAGTCGAGTTGTTTGGGAATGCAGCTCTAAATGGGTGGTAAATTTCATCTAAA\nGCTAAATACTGGCCGGAGACCGATAGCGCACAAGTAGAGTGATCGAAAGATGAAAAGCACTTTGAAAAGA\nGAGTTAAAAAGCACGTGAAATTGTTGAAAGGGAAGCGCTTGCGACCAGACTCGCCTCCAGGGTTCAGCCG\nGCATTCGTGCCGGTGTACTTCCCTGGGGGCGGGCCAGCGTCGGTTTGGGCGGCCGGTCAAAGGCTCCCGG\nAATGTAGTGCCCTCCGGGGCACCTTATAGCCGGGAGTGCAATGCGGCCAGCCTGGACCGAGGAACGCGCT\nTCGGCACGGACGCTGG"},{"key":"aspergillus-atcc-1022","group":"Aspergillus (24)","label":"Aspergillus fumigatus · ATCC 1022 (1176 bp)","fasta":">ATCC-1022 Aspergillus fumigatus · ATCC 1022\nGGTTTCCGTAGGTGAACCTGCGGAAGGATCATTACCGAGTGAGGGCCCTCTGGGTCCAACCTCCCACCCG\nTGTCTATCGTACCTTGTTGCTTCGGCGGGCCCGCCGTTTCGACGGCCGCCGGGGAGGCCTTGCGCCCCCG\nGGCCCGCGCCCGCCGAAGACCCCAACATGAACGCTGTTCTGAAAGTATGCAGTCTGAGTTGATTATCGTA\nATCAGTTAAAACTTTCAACAACGGATCTCTTGGTTCCGGCATCGATGAAGAACGCAGCGAAATGCGATAA\nGTAATGTGAATTGCAGAATTCAGTGAATCATCGAGTCTTTGAACGCACATTGCGCCCCCTGGTATTCCGG\nGGGGCATGCCTGTCCGAGCGTCATTGCTGCCCTCAAGCACGGCTTGTGTGTTGGGCCCCCGTCCCCCTCT\nCCCGGGGGACGGGCCCGAAAGGCAGCGGCGGCACCGCGTCCGGTCCTCGAGCGTATGGGGCTTTGTCACC\nTGCTCTGTAGGCCCGGCCGGCGCCAGCCGACACCCAACTTTATTTTTCTAAGGTTGACCTCGGATCAGGT\nAGGGATACCCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACCAACAGGGATTGCCTCAGTAA\nCGGCGAGTGAAGCGGCAAGAGCTCAAATTTGAAAGCTGGCCCCTTCGGGGTCCGCGTTGTAATTTGCAGA\nGGATGCTTCGGGTGCAGCCCCCGTCTAAGTGCCCTGGAACGGGCCGTCATAGAGGGTGAGAATCCCGTCT\nGGGACGGGGTGTCTGCGTCCGTGTGAAGCTCCTTCGACGAGTCGAGTTGTTTGGGAATGCAGCTCTAAAT\nGGGTGGTAAATTTCATCTAAAGCTAAATACTGGCCGGAGACCGATAGCGCACAAGTAGAGTGATCGAAAG\nATGAAAAGCACTTTGAAAAGAGAGTTAAACAGCACGTGAAATTGTTGAAAGGGAAGCGTTTGCGACCAGA\nCTCGCCCGCGGGGTTCAGCCGGCATTCGTGCCGGTGTACTTCCCCGTGGGCGGGCCAGCGTCGGTTTGGG\nCGGCCGGTCAAAGGCCCTCGGAATGTATCACCTCTCGGGGTGTCTTATAGCCGAGGGTGCAATGCGGCCT\nGCCTGGACCGAGGAACGCGCTTCGGCTCGGACGCTGGCGTAATGGTCGTAAATGAC"},{"key":"aspergillus-atcc-1015","group":"Aspergillus (24)","label":"Aspergillus niger · ATCC 1015 (1168 bp)","fasta":">ATCC-1015 Aspergillus niger · ATCC 1015\nGGTGAACCTGCGGAAGGATCATTACCGAGTGCGGGTCCTTTGGGCCCAACCTCCCATCCGTGTCTATTGT\nACCCTGTTGCTTCGGCGGGCCCGCCGCTTGTCGGCCGCCGGGGGGGCGCCTCTGCCCCCCGGGCCCGTGC\nCCGCCGGAGACCCCAACACGAACACTGTCTGAAAGCGTGCAGTCTGAGTTGATTGAATGCAATCAGTTAA\nAACTTTCAACAATGGATCTCTTGGTTCCGGCATCGATGAAGAACGCAGCGAAATGCGATAACTAATGTGA\nATTGCAGAATTCAGTGAATCATCGAGTCTTTGAACGCACATTGCGCCCCCTGGTATTCCGGGGGGCATGC\nCTGTCCGAGCGTCATTGCTGCCCTCAAGCCCGGCTTGTGTGTTGGGTCGCCGTCCCCCTCTCCGGGGGGA\nCGGGCCCGAAAGGCAGCGGCGGCACCGCGTCCGATCCTCGAGCGTATGGGGCTTTGTCACATGCTCTGTA\nGGATTGGCCGGCGCCTGCCGACGTTTTCCAACCATTCTTTCCAGGTTGACCTCGGATCAGGTAGGGATAC\nCCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACCAACCGGGATTGCCTCAGTAACGGCGAGT\nGAAGCGGCAAGAGCTCAAATTTGAAAGCTGGCTCCTTCGGAGTCCGCATTGTAATTTGCAGAGGATGCTT\nTGGGTGCGGCCCCCGTCTAAGTGCCCTGGAACGGGCCGTCAGAGAGGGTGAGAATCCCGTCTTGGGCGGG\nGTGTCCGTGCCCGTGTAAAGCTCCTTCGACGAGTCGAGTTGTTTGGGAATGCAGCTCTAAATGGGTGGTA\nAATTTCATCTAAAGCTAAATACTGGCCGGAGACCGATAGCGCACAAGTAGAGTGATCGAAAGATGAAAAG\nCACTTTGAAAAGAGAGTTAAACAGCACGTGAAATTGTTGAAAGGGAAGCGCTTGCGACCAGACTCGCCCG\nCGGGGTTCAGCCGGCATTCGTGCCGGTGTACTTCCCCGTGGGCGGGCCAGCGTCGGTTTGGGCGGCCGGT\nCAAAGGCCCCTGGAATGTAGTGCCCTCCGGGGCACCTTATAGCCAGGGGTGCAATGCGGCCAGCCTGGAC\nCGAGGAACGCGCTTCGGCACGGACGCTGGCATAATGGTCGTAAACGAC"},{"key":"aspergillus-atcc-20542","group":"Aspergillus (24)","label":"Aspergillus terreus · ATCC 20542 (1165 bp)","fasta":">ATCC-20542 Aspergillus terreus · ATCC 20542\nGGAAGGATCATTACCGAGTGCGTGTCTTTATGGCCCAACCTCCCACCCGTGACTATTGTACCTTGTTGCT\nTCGGCGGGCCCGCCAGCGTTGCTGGCCGCCGGGGGGCGACTCGCCCCCGGGCCCGTGCCCGCCGGAGACC\nCCAACATGAACCCTGTTCTGAAAGCTTGCAGTCTGAGTGTGATTCTTTGCAATCAGTTAAAACTTTCAAC\nAATGGATCTCTTGGTTCCGGCATCGATGAAGAACGCAGCGAAATGCGATAACTAATGTGAATTGCAGAAT\nTCAGTGAATCATCGAGTCTTTGAACGCACATTGCGCCCCCTGGTATTCCGGGGGGCATGCCTGTCCGAGC\nGTCATTGCTGCCCTCAAGCCCGGCTTGTGTGTTGGGCCCTCGTCCCCCGGCTCCCGGGGGACGGGCCCGA\nAAGGCAGCGGCGGCACCGCGTCCGGTCCTCGAGCGTATGGGGCTTCGTCTTCCGCTCCGTAGGCCCGGCC\nGGCGCCCGCCGACGCATTTATTTGCAACTTGTTTTTTTCCAGGTTGACCTCGGATCAGGTAGGGATACCC\nGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACCAACCGGGATTGCCTCAGTAACGGCGAGTGA\nAGCGGCAAGAGCTCAAATTTGAAAGCTGGCTCCTTCGGGGTCCGCATTGTAATTTGCAGAGGATGCTTCG\nGGTGCAGCCCCCGTCTAAGTGCCCTGGAACGGGCCGTCATAGAGGGTGAGAATCCCGTATGGGGCGGGGT\nGTCTGCGTCCGTGTGAAGCTCCTTCGACGAGTCGAGTTGTTTGGGAATGCAGCTCTAAATGGGTGGTAAA\nTTTCATCTAAAGCTAAATACTGGCCGGAGACCGATAGCGCACAAGTAGAGTGATCGAAAGATGAAAAGCA\nCTTTGAAAAGAGAGTTAAACAGCACGTGAAATTGTTGAAAGGGAAGCGCTTGCAACCAGACTCGCTCGCG\nGGGTTCAGCCGGGCTTCGGCCCGGTGTACTTCCCCGCGGGCGGGCCAGCGTCGGTTTGGGCGGCCGGTCA\nAAGGCCTCCGGAATGTAGCGCCCTTCGGGGCGCCTTATAGCCGGGGGTGCAATGCGGCCAGCCTGGACCG\nAGGAACGCGCTTCGGCACGGACGCTGGCATAATGGTTGTAAACGA"},{"key":"aspergillus-atcc-11730","group":"Aspergillus (24)","label":"Aspergillus versicolor · ATCC 11730 (1147 bp)","fasta":">ATCC-11730 Aspergillus versicolor · ATCC 11730\nGGTTTCCGTAGGTGAACCTGCGGAAGGATCATTACTGAGTGCGGGCTGCCTCCGGGCGCCCAACCTCCCA\nCCCGTGACTACCTAACACTGTTGCTTCGGCGGGGAGCCCTCTCGGGGGCGAGCCGCCGGGGACTACTGAA\nCTTCATGCCTGAGAGTGATGCAGTCTGAGTCTGAATATAAAATCAGTCAAAACTTTCAACAATGGATCTC\nTTGGTTCCGGCATCGATGAAGAACGCAGCGAACTGCGATAAGTAATGTGAATTGCAGAATTCAGTGAATC\nATCGAGTCTTTGAACGCACATTGCGCCCCCTGGCATTCCGGGGGGCATGCCTGTCCGAGCGTCATTGCTG\nCCCATCAAGCCCGGCTTGTGTGTTGGGTCGTCGTCCCCCCCGGGGGACGGGCCCGAAAGGCAGCGGCGGC\nACCGTGTCCGGTCCTCGAGCGTATGGGGCTTTGTCACCCGCTCGATTTAGGGCCGGCCGGGCGCCAGCCG\nACGTCCAACCATTTTTTCTTCAGGTTGACCTCGGATCAGGTAGGGATACCCGCTGAACTTAAGCATATCA\nATAAGCGGAGGAAAAGAAACCAACCGGGATTGCCCCAGTAACGGCGAGTGAAGCGGCAAGAGCTCAAATT\nTGAAATCTGGCCCCTCCGGGGTCCGAGTTGTAATTTGCAGAGGATGCTTCGGGTGCGGCCCCTGTCTAAG\nTGCCCTGGAACGGGCCGTCAGAGAGGGTGAGAATCCCGTCTTGGGCAGGGTGCCCGTGCCCGTGTGAAGC\nTCCTTCGACGAGTCGAGTTGTTTGGGAATGCAGCTCTAAATGGGTGGTAAATTTCATCTAAAGCTAAATA\nCCGGCCGGAGACCGATAGCGCACAAGTAGAGTGATCGAAAGATGAAAAGCACTTTGAAAAGAGAGTTAAA\nCAGCACGTGAAATTGTTGAAAGGGAAGCGCTTGCGACCAGACTCGGCCTCGGGGTTCAGCCAGCATTCGT\nGCTGGTGTACTTCCCCGGGGCCGGGCCAGCGTCGGTTCGGGCGGCCGGTCAAAGGCCCCAGGAATGTATC\nGTCCTCCGGGACGTCTTATAGCCTGGGGTGCAATGCGGCCAGCCTGGACCGAGGAACGCGCTTCGGCACG\nGACGCTGGCGTAATGGTTGCAAACGAC"},{"key":"aspergillus-atcc-38163","group":"Aspergillus (24)","label":"Aspergillus nidulans · ATCC 38163 (1146 bp)","fasta":">ATCC-38163 Aspergillus nidulans · ATCC 38163\nGGTTTCCGTAGGTGAACCTGCGGAAGGATCATTACCGAGTGCGGGCTGCCTCCGGGCGCCCAACCTCCCA\nCCCGTGACTACCTAACACTGTTGCTTCGGCGGGGAGCCCCCCAGGGGCGAGCCGCCGGGGACCACTGAAC\nTTCATGCCTGAGAGTGATGCAGTCTGAGCCTGAATACAAATCAGTCAAAACTTTCAACAATGGATCTCTT\nGGTTCCGGCATCGATGAAGAACGCAGCGAACTGCGATAAGTAATGTGAATTGCAGAATTCAGTGAATCAT\nCGAGTCTTTGAACGCACATTGCGCCCCCTGGCATTCCGGGGGGCATGCCTGTCCGAGCGTCATTGCTGCC\nCTCAAGCCCGGCTTGTGTGTTGGGTCGTCGTCCCCCCCGGGGGACGGGCCCGAAAGGCAGCGGCGGCACC\nGTGTCCGGTCCTCGAGCGTATGGGGCTTTGTCACCCGCTCGATTAGGGCCGGCCGGGCGCCAGCCGGCGT\nCTCCAACCTTATTTTTCTCAGGTTGACCTCGGATCAGGTAGGGATACCCGCTGAACTTAAGCATATCAAT\nAAGCGGAGGAAAAGAAACCAACCGGGATTGCCTCAGTAACGGCGAGTGAAGCGGCAAGAGCTCAAATTTG\nAAAGCTGGCCCCTTCGGGGTCCGCGTTGTAATTTGCAGAGGATGCTTCGGGTGCGGCCCCTGTCTAAGTG\nCCCTGGAACGGGCCGTCAGAGAGGGTGAGAATCCCGTCTTGGGCAGGGTGCCCGTGCCCGTGTGAAGCTC\nCTTCGACGAGTCGAGTTGTTTGGGAATGCAGCTCTAAATGGGTGGTAAATTTCATCTAAAGCTAAATACC\nGGCCGGAGACCGATAGCGCACAAGTAGAGTGATCGAAAGATGAAAAGCACTTTGAAAAGAGAGTTAAACA\nGCACGTGAAATTGTTGAAAGGGAAGCGCTTGCGACCAGACTCGGCCCCGGGGTTCAGCCAGCACTCGTGC\nTGGTGTACTTCCCCGGGGGCGGGCCAGCGTCGGTTTGGGCGGCCGGTCAAAGGCCCCAGGAATGTATCGC\nCCTCCGGGGTTGTCTTATAGCCTGGGGTGCAATGCGGCCAGCCCGGACCGAGGAACGCGCTTCGGCACGG\nACGCTGGCGTAATGGTCGCAAACGAC"},{"key":"aspergillus-atcc-1005","group":"Aspergillus (24)","label":"Aspergillus tamarii · ATCC 1005 (914 bp)","fasta":">ATCC-1005 Aspergillus tamarii · ATCC 1005\nCTACCGATTGAATGGCTCGGTGAGGCCTTCGGACTGGCCCAGGAGGGTTGGCAACGACCCCCCAGGGCCG\nGAAAGTTGGTCAAACCCGGTCATTTAGAGGAAGTAAAAGTCGTAACAAGGTTTCCGTAGGTGAACCTGCG\nGAAGGATCATTACCGAGTGTAGGGTTCCTAGCGAGCCCAACCTCCCACCCGTGTTTACTGTAACCTTAGT\nTGCTTCGGCGGGCCCGCCTTTAAGGCCGCCGGGGGGCATCAGCCCCCGGGCCCGCGCCCGCCGGAGACAC\nCACGAACTCTGTCTGATCTAGTGAAGTCTGAGTTGATTGTATCGCAATCAGTTAAAACTTTCAACAATGG\nATCTCTTGGTTCCGGCATCGATGAAGAACGCAGCGAAATGCGATAACTAGTGTGAATTGCAGAATTCCGT\nGAATCATCGAGTCTTTGAACGCACATTGCGCCCCCTGGTATTCCGGGGGGCATGCCTGTCCGAGCGTCAT\nTGCTGCCCATCAAGCACGGCTTGTGTGTTGGGTCGTCGTCCCCTCTTCGGGGGGGACGGGCCCCAAAGGC\nAGCGGCGGCACCGCGTCCGATCCTCGAGCGTATGGGGCTTTGTCACCCGCTCTGTAGGCCCGGCCGGCGC\nTTGCCGAACGCAAAACAACCATTCTTTCCAGGTTGACCTCGGATCAGGTAGGGATACCCGCTGAACTTAA\nGCATATCAATAAGCGGAGGAAAAGAAACCAACCGGGATTGCCTCAGTAACGGCGAGTGAAGCGGCAAGAG\nCTCAAATTTGAAAGCTGGCTCCTTCGGGGTCCGCATTGTAATTTGCAGAGGATGCTTCGGGTGCGGCCCC\nTGTCTAAGTGCCCTGGAACGGGCCGTCAGAGAGGGTGAGAATCCCGTCTGGGATGGGGTGTCCGCGCCCG\nTGTG"},{"key":"aspergillus-atcc-10124","group":"Aspergillus (24)","label":"Aspergillus oryzae · ATCC 10124 (760 bp)","fasta":">ATCC-10124 Aspergillus oryzae · ATCC 10124\nTTTACTTGTACCTTAGTTGCTTCGGCGGGCCCGCCATTCATGGCCGCCGGGGGCTCTCAGCCCCGGGCCC\nGCGCCCGCCGGAGACACCACGAACTCTGTCTGATCTAGTGAAGTCTGAGTTGATTGTATCGCAATCAGTT\nAAAACTTTCAACAATGGATCTCTTGGTTCCGGCATCGATGAAGAACGCAGCGAAATGCGATAACTAGTGT\nGAATTGCAGAATTCCGTGAATCATCGAGTCTTTGAACGCACATTGCGCCCCCTGGTATTCCGGGGGGCAT\nGCCTGTCCGAGCGTCATTGCTGCCCATCAAGCACGGCTTGTGTGTTGGGTCGTCGTCCCCTCTCCGGGGG\nGGACGGGCCCCAAAGGCAGCGGCGGCACCGCGTCCGATCCTCGAGCGTATGGGGCTTTGTCACCCGCTCT\nGTAGGCCCGGCCGGCGCTTGCCGAACGCAAATCAATCTTTTCCAGGTTGACCTCGGATCAGGTAGGGATA\nCCCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACCAACCGGGATTGCCTCAGTAACGGCGAG\nTGAAGCGGCAAGAGCTCAAATTTGAAAGCTGGCTCCTTCGGGGTCCGCATTGTAATTTGCAGAGGATGCT\nTCGGGTGCGGCCCCTGTCTAAGTGCCCTGGAACGGGCCGTCAGAGAGGGTGAGAATCCCGTCTGGGATGG\nGGTGTCCGCGCCCGTGTGAAGCTCCTTCGACGAGTCGAGTTGTTTGGGAATGCAGCTCTA"},{"key":"aspergillus-atcc-56775","group":"Aspergillus (24)","label":"Aspergillus parasiticus · ATCC 56775 (551 bp)","fasta":">ATCC-56775 Aspergillus parasiticus · ATCC 56775\nCATTACCGAGTGTAGGGTTCCTAGCGAGCCCAACCTCCCACCCGTGTTTACTGTACCTTAGTTGCTTCGG\nCGGGCCCGCCGTCATGGCCGCCGGGGGCGTCAGCCCCGGGCCCGCGCCCGCCGGAGACACCACGAACTCT\nGTCTGATCTAGTGAAGTCTGAGTTGATTGTATCGCAATCAGTTAAAACTTTCAACAATGGATCTCTTGGT\nTCCGGCATCGATGAAGAACGCAGCGAAATGCGATAACTAGTGTGAATTGCAGAATTCCGTGAATCATCGA\nGTCTTTGAACGCACATTGCGCCCCCTGGTATTCCGGGGGGCATGCCTGTCCGAGCGTCATTGCTGCCCAT\nCAAGCACGGCTTGTGTGTTGGGTCGTCGTCCCCTCTCCGGGGGGGACGGGCCCCAAAGGCAGCGGCGGCA\nCCGCGTCCGATCCTCGAGCGTATGGGGCTTTGTCACCCGCTCTGTAGGCCCGGCCGGCGCTTGCCGAACG\nCAAAACAACCATTTTTTCCAGGTTGACCTCGGATCAGGTAGGGATACCCGCTGAACTTAAG"},{"key":"aspergillus-atcc-1041","group":"Aspergillus (24)","label":"Aspergillus ustus · ATCC 1041 (1135 bp)","fasta":">ATCC-1041 Aspergillus ustus · ATCC 1041\nAAGGATCATTACCGAGTGCAGGTCTGCCCCCGGGCAGGCCTAACCTCCCACCCGTGAATACCTGACCAAC\nGTTGCTTCGGCGGTGCGCTCCCCCCGGGGGCAGCCGCCGGAGACCACACCGAACCTCTTGTTATAGCGTG\nTCGTCTGAGCTTGATACAAGCAAACCTAATTAAAACTTTCAACAATGGATCTCTTGGTTCCGGCATCGAT\nGAAGAACGCAGCGAACTGCGATAAGTAATGTGAATTGCAGAATTCAGTGAATCATCGAGTCTTTGAACGC\nACATTGCGCCCCCTGGCATTCCGGGGGGCATGCCTGTCCGAGCGTCATTGCTGCCCTTCAAGCCCGGCTT\nGTGTGTTGGGTCGTCGTCCCCCCCGGGGGACGGGCCCGAAAGGCAGCGGCGGCACCGCGTCCTGGTCCTC\nGAGCGTATGGGGCTTTGTCACCCGCTCGTTTAGGGCCGGCCGGGCGCCAGCCGGCGTCTCCAAACCTTTT\nATTTTACCAGGTTGACCTCGGATCAGGTAGGGATACCCGCTGAACTTAAGCATATCAATAAGCGGAGGAA\nAAGAAACCAACCGGGATTGCCCCAGTAACGGCGAGTGAAGCGGCAAGAGCTCAAATTTGAAATCTGGCCC\nCTCCGGGGTCCGAGTTGTAATTTGCAGAGGATGCTTCGGGTGCGGCCCCTGTCTAAGTGCCCTGGAACGG\nGCCGTCAGAGAGGGTGAGAATCCCGTCTTGGGCAGGGTGCCCGTGCCCGTGTGAAGCTCCTTCGACGAGT\nCGAGTTGTTTGGGAATGCAGCTCTAAATGGGTGGTAAATTTCATCTAAAGCTAAATACCGGCCGGAGACC\nGATAGCGCACAAGTAGAGTGATCGAAAGATGAAAAGCACTTTGAAAAGAGAGTTAAACAGCACGTGAAAT\nTGTTGAAAGGGAAGCGCTTGCGACCAGACTCGGCCCCGGGGTTCAGCCAGCACTCGTGCTGGTGTACTTC\nCCCGGGGGCGGGCCAGCGTCGGTTTGGGCGGCCGGTCAAAGGCCCCAGGAATGTGTCGCCCTCCGGGGCG\nTCTTATAGCCTGGGGTGCAATGCGGCCAGCCCGGACCGAGGAACGCGCTTCGGCACGGACGCTGGCGTAA\nTGGTCGCAAACGACC"},{"key":"aspergillus-atcc-mya-3633","group":"Aspergillus (24)","label":"Aspergillus alabamensis · ATCC MYA-3633 (1185 bp)","fasta":">ATCC-MYA-3633 Aspergillus alabamensis · ATCC MYA-3633\nGGTTTCCGTAGGTGAACCTGCGGAAGGATCATTACCGAGTGCGGGTCTTTATGGCCCAACCTCCCACCCG\nTGACTATTGTACCTTGTTGCTTCGGCGGGCCCGCCAGCGTTGCTGGCCGCCGGGGGGCGACTCGCCCCCG\nGGCCCGTGCCCGCCGGAGACCCCAACATGAACCCTGTTCTGAAAGCTTGCAGTCTGAGTGTGATTCTTTG\nCAATCAGTTAAAACTTTCAACAATGGATCTCTTGGTTCCGGCATCGATGAAGAACGCAGCGAAATGCGAT\nAACTAATGTGAATTGCAGAATTCAGTGAATCATCGAGTCTTTGAACGCACATTGCGCCCCCTGGTATTCC\nGGGGGGCATGCCTGTCCGAGCGTCATTGCTGCCCTCAAGCCCGGCTTGTGTGTTGGGCCCTCGTCCCCCG\nGCTCCCGGGGGACGGGCCCGAAAGGCAGCGGCGGCACCGCGTCCGGTCCTCGAGCGTATGGGGCTTCGTC\nTTCCGCTCCGTAGGCCCGGCCGGCGCCTGCCGACGCAATTTTTTTGCAACTTGTTTTTTTCCAGGTTGAC\nCTCGGATCAGGTAGGGATACCCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACCAACCGGGA\nTTGCCTCAGTAACGGCGAGTGAAGCGGCAAGAGCTCAAATTTGAAAGCTGGCTCCTTCGGGGTCCGCATT\nGTAATTTGCAGAGGATGCTTCGGGTGCAGCCCCCGTCTAAGTGCCCTGGAACGGGCCGTCATAGAGGGTG\nAGAATCCCGTATGGGGCGGGGTGTCTGCGTCCGTGTGAAGCTCCTTCGACGAGTCGAGTTGTTTGGGAAT\nGCAGCTCTAAATGGGTGGTAAATTTCATCTAAAGCTAAATACTGGCCGGAGACCGATAGCGCACAAGTAG\nAGTGATCGAAAGATGAAAAGCACTTTGAAAAGAGAGTTAAACAGCACGTGAAATTGTTGAAAGGGAAGCG\nCTTGCAACCAGACTCGCTCGCGGGGTTCAGCCGGGCTTCGGCCCGGTGTACTTCCCCGCGGGCGGGCCAG\nCGTCGGTTTGGGCGGCCGGTCAAAGGCCTCCGGAATGTAGCGCCCTTCGGGGCGCCTTATAGCCGGGGGT\nGCAATGCGGCCAGCCTGGACCGAGGAACGCGCTTCGGCACGGACGCTGGCATAATGGTTGTAAAC"},{"key":"aspergillus-atcc-42693","group":"Aspergillus (24)","label":"Aspergillus caesiellus · ATCC 42693 (1175 bp)","fasta":">ATCC-42693 Aspergillus caesiellus · ATCC 42693\nGGTTTCCGTAGGTGAACCTGCGGAAGGATCATTACCGAGTGCGGGCCCTCTGGGTCCAACCTCCCATCCG\nTGTCTCTTGTACCCTGTTGCTTCGGCGGGCCCGCCTTCATGGCCGCCGGGGGGCTTCTGCCCCCGGGCCC\nGCGCCCGCCGGAGACTCCAACATTGAACACTGTCTGAAGGTTGCAGTCTGAGTTTTCTATAAGAAAAATC\nGTTAAAACTTTCAACAACGGATCTCTTGGTTCCGGCATCGATGAAGAACGCAGCGAAATGCGATACGTAA\nTGTGAATTGCAGAATTCAGTGAATCATCGAGTCTTTGAACGCACATTGCGCCCTCTGGTATTCCGGGGGG\nCATGCCTGTCCGAGCGTCATTGCTGCCCTCAAGCACGGCTTGTGTGTTGGGCCCCCGTCCCGGTTCTCCA\nAGCCGGGACGGGCCCGAAAGGCAGCGGCGGCACCGTGTCCGGTCCTCGAGTGTATGGGGCTCTGTCACTC\nACTCGTGTAGGTCCGGCCGGCGGCCAGCCTCTTCAACCATTTTTTAACCAGGTTGACCTCGGATCAGGTA\nGGGATACCCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACCAACCGGGATTGCCTCAGTAAC\nGGCGAGTGAAGCGGCAAAAGCTCAAATTTGAAATCTGGCTCCTTCGGGGTCCGAGTTGTAATTTGTAGAG\nGATGCTTCGGGTGCGGCCCCCGTCTAAGTGCTCTGGAATGGGCCATCAGAGAGGGTGAGAATCCCGTCTG\nGGGCGGGGTGTCCGCGTCCGTGTGAAGCTCCTTCGACGAGTCGAGTTGTTTGGGAATGCAGCTCTAAATG\nGGTGGTAAATTTCATCTAAAGCTAAATATTGGCCGGAGACCGATAGCGCACAAGTAGAGTGATCGAAAGA\nTGAAAAGCACTTTGAAAAGAGAGTTAAAAAGCACGTGAAATTGTTGAAAGGGAAGCACTTACGACCAGAC\nTCGCTCACGGGGTTCAGCCGGCTTTCGGGCCGGTGTACTTCCCCGGGAGCGGGCCAGCGTCGGTTTGGGC\nGGCCGGTTAAAGGCCCCTGGAATGTAACACCTCTCGGGGTGTCTTATAGCCAGGGGTGCCATGCGGCCAG\nCCCAGACCGAGGAACGCGCTTCGGCACGGACGCTGGCATAATGGTCGTAAATGAC"},{"key":"aspergillus-atcc-20611","group":"Aspergillus (24)","label":"Aspergillus fijiensis · ATCC 20611 (1154 bp)","fasta":">ATCC-20611 Aspergillus fijiensis · ATCC 20611\nGGTTTCCGTAGGTGAACCTGCGGAAGGATCATTACCGAGTGCTGGGTCCTTCGGGGCCCAACCTCCCACC\nCGTGCTTACCGTACCCTGTTGCTTCGGCGGGCCCGCCTTCGGGCGGCCCGGGGCCTGCCCCCGGGACCGC\nGCCCGCCGGAGACCCCAATGGAACACTGTCTGAAAGCGTGCAGTCTGAGTCGATTGATACCAATCAGTCA\nAAACTTTCAACAATGGATCTCTTGGTTCCGGCATCGATGAAGAACGCAGCGAAATGCGATAACTAATGTG\nAATTGCAGAATTCAGTGAATCATCGAGTCTTTGAACGCACATTGCGCCCCCTGGTATTCCGGGGGGCATG\nCCTGTCCGAGCGTCATTTCTCCCCTCCAGCCCCGCTGGTTGTTGGGCCGCGCCCCCCCGGGGGCGGGCCT\nCGAGAGAAACGGCGGCACCGTCCGGTCCTCGAGCGTATGGGGCTCTGTCACCCGCTCTATGGGCCCGGCC\nGGGGCTTGCCTCGACCCCCAATCTTCTCAGATTGACCTCGGATCAGGTAGGGATACCCGCTGAACTTAAG\nCATATCAATAAGCGGAGGAAAAGAAACCAACCGGGATTGCCTCAGTAACGGCGAGTGAAGCGGCAAGAGC\nTCAAATTTGAAAGCTGGCCCCTCCGGGGTCCGCGTTGTAATTTGCAGAGGATGCTTTGGGTGCGGCCCCC\nGTCTAAGTGCCCTGGAACGGGCCGTCAGAGAGGGTGAGAATCCCGTCTTGGGCGGGGTGTCCGTGCCCGT\nGTAAAGCTCCTTCGACGAGTCGAGTTGTTTGGGAATGCAGCTCTAAATGGGTGGTAAATTTCATCTAAAG\nCTAAATACTGGCCGGAGACCGATAGCGCACAAGTAGAGTGATCGAAAGATGAAAAGCACTTTGAAAAGAG\nAGTTAAACAGCACGTGAAATTGTTGAAAGGGAAGCGCTTGCGACCAGACTCGCCCTCGGGGTTCAGCCGG\nCACTCGTGCCGGTGTACTTCCCCGGGGGCGGGCCAGCGTCAGCTTGGGCGGCCGGTCAAAGGCCTCCGGA\nATGTAGTGCCCCCCGGGGCACCTTATAGCCGGAGGTGCAATGCGGCCAGCCTGGGCTGAGGAACGCGCTT\nCGGCACGGACGCTGGCATAATGGTCGCAAACGAC"},{"key":"aspergillus-atcc-mya-3631","group":"Aspergillus (24)","label":"Aspergillus flavus · ATCC MYA-3631 (1174 bp)","fasta":">ATCC-MYA-3631 Aspergillus flavus · ATCC MYA-3631\nGGTTTCCGTAGGTGAACCTGCGGAAGGATCATTACCGAGTGTAGGGTTCCTAGCGAGCCCAACCTCCCAC\nCCGTGTTTACTGTACCTTAGTTGCTTCGGCGGGCCCGCCATTCATGGCCGCCGGGGGCTCTCAGCCCCGG\nGCCCGCGCCCGCCGGAGACACCACGAACTCTGTCTGATCTAGTGAAGTCTGAGTTGATTGTATCGCAATC\nAGTTAAAACTTTCAACAATGGATCTCTTGGTTCCGGCATCGATGAAGAACGCAGCGAAATGCGATAACTA\nGTGTGAATTGCAGAATTCCGTGAATCATCGAGTCTTTGAACGCACATTGCGCCCCCTGGTATTCCGGGGG\nGCATGCCTGTCCGAGCGTCATTGCTGCCCATCAAGCACGGCTTGTGTGTTGGGTCGTCGTCCCCTCTCCG\nGGGGGGACGGGCCCCAAAGGCAGCGGCGGCACCGCGTCCGATCCTCGAGCGTATGGGGCTTTGTCACCCG\nCTCTGTAGGCCCGGCCGGCGCTTGCCGAACGCAAATCAATCTTTTTCCAGGTTGACCTCGGATCAGGTAG\nGGATACCCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACCAACCGGGATTGCCTCAGTAACG\nGCGAGTGAAGCGGCAAGAGCTCAAATTTGAAAGCTGGCTCCTTCGGGGTCCGCATTGTAATTTGCAGAGG\nATGCTTCGGGTGCGGCCCCTGTCTAAGTGCCCTGGAACGGGCCGTCAGAGAGGGTGAGAATCCCGTCTGG\nGATGGGGTGTCCGCGCCCGTGTGAAGCTCCTTCGACGAGTCGAGTTGTTTGGGAATGCAGCTCTAAATGG\nGTGGTAAATTTCATCTAAAGCTAAATACTGGCCGGAGACCGATAGCGCACAAGTAGAGTGATCGAAAGAT\nGAAAAGCACTTTGAAAAGAGAGTTAAAAAGCACGTGAAATTGTTGAAAGGGAAGCGCTTGCGACCAGACT\nCGCCTCCAGGGTTCAGCCGGCATTCGTGCCGGTGTACTTCCCTGGGGGCGGGCCAGCGTCGGTTTGGGCG\nGCCGGTCAAAGGCTCCCGGAATGTAGTGCCCTCCGGGGCACCTTATAGCCGGGAGTGCAATGCGGCCAGC\nCTGGACCGAGGAACGCGCTTCGGCACGGACGCTGGCATAATGGTCGTAAACGAC"},{"key":"aspergillus-atcc-200026","group":"Aspergillus (24)","label":"Aspergillus flavus · ATCC 200026 (579 bp)","fasta":">ATCC-200026 Aspergillus flavus · ATCC 200026\nGTTTCCGTAGGTGAACCTGCGGAAGGATCATTACCGAGTGTAGGGTTCCTAGCGAGCCCAACCTCCCACC\nCGTGTTTACTGTACCTTAGTTGCTTCGGCGGGCCCGCCATTCATGGCCGCCGGGGGCTCTCAGCCCCGGG\nCCCGCGCCCGCCGGAGACACCACGAACTCTGTCTGATCTAGTGAAGTCTGAGTTGATTGTATCGCAATCA\nGTTAAAACTTTCAACAATGGATCTCTTGGTTCCGGCATCGATGAAGAACGCAGCGAAATGCGATAACTAG\nTGTGAATTGCAGAATTCCGTGAATCATCGAGTCTTTGAACGCACATTGCGCCCCCTGGTATTCCGGGGGG\nCATGCCTGTCCGAGCGTCATTGCTGCCCATCAAGCACGGCTTGTGTGTTGGGTCGTCGTCCCCTCTCCGG\nGGGGGACGGGCCCCAAAGGCAGCGGCGGCACCGCGTCCGATCCTCGAGCGTATGGGGCTTTGTCACCCGC\nTCTGTAGGCCCGGCCGGCGCTTGCCGAACGCAAATCAATCTTTTTCCAGGTTGACCTCGGATCAGGTAGG\nGATACCCGCTGAACTTAAG"},{"key":"aspergillus-atcc-13073","group":"Aspergillus (24)","label":"Aspergillus fumigatus · ATCC 13073 (1175 bp)","fasta":">ATCC-13073 Aspergillus fumigatus · ATCC 13073\nGGTTTCCGTAGGTGAACCTGCGGAAGGATCATTACCGAGTGAGGGCCCTCTGGGTCCAACCTCCCACCCG\nTGTCTATCGTACCTTGTTGCTTCGGCGGGCCCGCCGTTTCGACGGCCGCCGGGGAGGCCTTGCGCCCCCG\nGGCCCGCGCCCGCCGAAGACCCCAACATGAACGCTGTTCTGAAAGTATGCAGTCTGAGTTGATTATCGTA\nATCAGTTAAAACTTTCAACAACGGATCTCTTGGTTCCGGCATCGATGAAGAACGCAGCGAAATGCGATAA\nGTAATGTGAATTGCAGAATTCAGTGAATCATCGAGTCTTTGAACGCACATTGCGCCCCCTGGTATTCCGG\nGGGGCATGCCTGTCCGAGCGTCATTGCTGCCCTCAAGCACGGCTTGTGTGTTGGGCCCCCGTCCCCCTCT\nCCCGGGGGACGGGCCCGAAAGGCAGCGGCGGCACCGCGTCCGGTCCTCGAGCGTATGGGGCTTTGTCACC\nTGCTCTGTAGGCCCGGCCGGCGCCAGCCGACACCCAACTTTATTTTTCTAAGGTTGACCTCGGATCAGGT\nAGGGATACCCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACCAACAGGGATTGCCTCAGTAA\nCGGCGAGTGAAGCGGCAAGAGCTCAAATTTGAAAGCTGGCCCCTTCGGGGTCCGCGTTGTAATTTGCAGA\nGGATGCTTCGGGTGCAGCCCCCGTCTAAGTGCCCTGGAACGGGCCGTCATAGAGGGTGAGAATCCCGTCT\nGGGACGGGGTGTCTGCGTCCGTGTGAAGCTCCTTCGACGAGTCGAGTTGTTTGGGAATGCAGCTCTAAAT\nGGGTGGTAAATTTCATCTAAAGCTAAATACTGGCCGGAGACCGATAGCGCACAAGTAGAGTGATCGAAAG\nATGAAAAGCACTTTGAAAAGAGAGTTAAACAGCACGTGAAATTGTTGAAAGGGAAGCGTTTGCGACCAGA\nCTCGCCCGCGGGGTTCAGCCGGCATTCGTGCCGGTGTACTTCCCCGTGGGCGGGCCAGCGTCGGTTTGGG\nCGGCCGGTCAAAGGCCCTCGGAATGTATCACCTCTCGGGGTGTCTTATAGCCGAGGGTGCAATGCGGCCT\nGCCTGGACCGAGGAACGCGCTTCGGCTCGGACGCTGGCGTAATGGTCGTAAATGA"},{"key":"aspergillus-atcc-13496","group":"Aspergillus (24)","label":"Aspergillus niger · ATCC 13496 (1160 bp)","fasta":">ATCC-13496 Aspergillus niger · ATCC 13496\nAAGGATCATTACCGAGTGCGGGTCCTTTGGGCCCAACCTCCCATCCGTGTCTATTGTACCCTGTTGCTTC\nGGCGGGCCCGCCGCTTGTCGGCCGCCGGGGGGGCGCCTCTGCCCCCCGGGCCCGTGCCCGCCGGAGACCC\nCAACACGAACACTGTCTGAAAGCGTGCAGTCTGAGTTGATTGAATGCAATCAGTTAAAACTTTCAACAAT\nGGATCTCTTGGTTCCGGCATCGATGAAGAACGCAGCGAAATGCGATAACTAATGTGAATTGCAGAATTCA\nGTGAATCATCGAGTCTTTGAACGCACATTGCGCCCCCTGGTATTCCGGGGGGCATGCCTGTCCGAGCGTC\nATTGCTGCCCTCAAGCCCGGCTTGTGTGTTGGGTCGCCGTCCCCCTCTCCGGGGGGACGGGCCCGAAAGG\nCAGCGGCGGCACCGCGTCCGATCCTCGAGCGTATGGGGCTTTGTCACATGCTCTGTAGGATTGGCCGGCG\nCCTGCCGACGTTTTCCAACCATTCTTTCCAGGTTGACCTCGGATCAGGTAGGGATACCCGCTGAACTTAA\nGCATATCAATAAGCGGAGGAAAAGAAACCAACCGGGATTGCCTCAGTAACGGCGAGTGAAGCGGCAAGAG\nCTCAAATTTGAAAGCTGGCTCCTTCGGAGTCCGCATTGTAATTTGCAGAGGATGCTTTGGGTGCGGCCCC\nCGTCTAAGTGCCCTGGAACGGGCCGTCAGAGAGGGTGAGAATCCCGTCTTGGGCGGGGTGTCCGTGCCCG\nTGTAAAGCTCCTTCGACGAGTCGAGTTGTTTGGGAATGCAGCTCTAAATGGGTGGTAAATTTCATCTAAA\nGCTAAATACTGGCCGGAGACCGATAGCGCACAAGTAGAGTGATCGAAAGATGAAAAGCACTTTGAAAAGA\nGAGTTAAACAGCACGTGAAATTGTTGAAAGGGAAGCGCTTGCGACCAGACTCGCCCGCGGGGTTCAGCCG\nGCATTCGTGCCGGTGTACTTCCCCGTGGGCGGGCCAGCGTCGGTTTGGGCGGCCGGTCAAAGGCCCCTGG\nAATGTAGTGCCCTCCGGGGCACCTTATAGCCAGGGGTGCAATGCGGCCAGCCTGGACCGAGGAACGCGCT\nTCGGCACGGACGCTGGCATAATGGTCGTAAACGACCCGTC"},{"key":"aspergillus-atcc-10020","group":"Aspergillus (24)","label":"Aspergillus pseudoterreus · ATCC 10020 (1189 bp)","fasta":">ATCC-10020 Aspergillus pseudoterreus · ATCC 10020\nGGTTTCCGTAGGTGAACCTGCGGAAGGATCATTACCGAGTGCGGGTCTTTATGGCCCAACCTCCCACCCG\nTGACTATTGTACCTTGTTGCTTCGGCGGGCCCGCCAGCGTTGCTGGCCGCCGGGGGGCGTCACGCCCCCG\nGGCCCGTGCCCGCCGGAGACCCCAACATGAACCCTGTTCTGAAAGCTTGCAGTCTGAGTTGTGATTCTTT\nGCAATCAGTTAAAACTTTCAACAATGGATCTCTTGGTTCCGGCATCGATGAAGAACGCAGCGAAATGCGA\nTAACTAATGTGAATTGCAGAATTCAGTGAATCATCGAGTCTTTGAACGCACATTGCGCCCCCTGGTATTC\nCGGGGGGCATGCCTGTCCGAGCGTCATTGCTGCCCTCAAGCCCGGCTTGTGTGTTGGGCCCTCGTCCCCC\nGGCTCCCGGGGGACGGGCCCGAAAGGCAGCGGCGGCACCGCGTCCGGTCCTCGAGCGTATGGGGCTTCGT\nCTTCCGCTCTGTAGGCCCGGCCGGCGCCCGCCGACGCATTTTTTGTGCAACTTGTTTTTTTCCAGGTTGA\nCCTCGGATCAGGTAGGGATACCCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACCAACCGGG\nATTGCCTCAGTAACGGCGAGTGAAGCGGCAAGAGCTCAAATTTGAAAGCTGGCTCCTTCGGGGTCCGCAT\nTGTAATTTGCAGAGGATGCTTCGGGTGCAGCCCCCGTCTAAGTGCCCTGGAACGGGCCGTCATAGAGGGT\nGAGAATCCCGTATGGGGCGGGGTGTCTGCGTCCGTGTGAAGCTCCTTCGACGAGTCGAGTTGTTTGGGAA\nTGCAGCTCTAAATGGGTGGTAAATTTCATCTAAAGCTAAATACTGGCCGGAGACCGATAGCGCACAAGTA\nGAGTGATCGAAAGATGAAAAGCACTTTGAAAAGAGAGTTAAACAGCACGTGAAATTGTTGAAAGGGAAGC\nGCTTGCAACCAGACTCGCTCGTGGGGTTCAGCCGGGCTTCGGCCCGGTGTACTTCCCCGCGGGCGGGCCA\nGCGTCGGTTTGGGCGGCCGGTCAAAGGCCTCCGGAATGTAGCGCCCTTCGGGGCGCCTTATAGCCGGGGG\nTGCAATGCGGCCAGCCTGGACCGAGGAACGCGCTTCGGCACGGACGCTGGCATAATGGTTGTAAACGAC"},{"key":"aspergillus-atcc-1004","group":"Aspergillus (24)","label":"Aspergillus tubingensis · ATCC 1004 (1178 bp)","fasta":">ATCC-1004 Aspergillus tubingensis · ATCC 1004\nGGTTTCCGTAGGTGAACCTGCGGAAGGATCATTACCGAGTGCGGGTCCTTTGGGCCCAACCTCCCATCCG\nTGTCTATTATACCCTGTTGCTTCGGCGGGCCCGCCGCTTGTCGGCCGCCGGGGGGGCGCCTTTGCCCCCC\nGGGCCCGTGCCCGCCGGAGACCCCAACACGAACACTGTCTGAAAGCGTGCAGTCTGAGTTGATTGAATGC\nAATCAGTTAAAACTTTCAACAATGGATCTCTTGGTTCCGGCATCGATGAAGAACGCAGCGAAATGCGATA\nACTAATGTGAATTGCAGAATTCAGTGAATCATCGAGTCTTTGAACGCACATTGCGCCCCCTGGTATTCCG\nGGGGGCATGCCTGTCCGAGCGTCATTGCTGCCCTCAAGCCCGGCTTGTGTGTTGGGTCGCCGTCCCCCTC\nTCCGGGGGGACGGGCCCGAAAGGCAGCGGCGGCACCGCGTCCGATCCTCGAGCGTATGGGGCTTTGTCAC\nATGCTCTGTAGGATTGGCCGGCGCCTGCCGACGTTTTCCAACCATTTTTTCCAGGTTGACCTCGGATCAG\nGTAGGGATACCCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACCAACCGGGATTGCCTCAGT\nAACGGCGAGTGAAGCGGCAAGAGCTCAAATTTGAAAGCTGGCTCCTTCGGAGTCCGCATTGTAATTTGCA\nGAGGATGCTTTGGGTGCGGCCCCCGTCTAAGTGCCCTGGAACGGGCCGTCAGAGAGGGTGAGAATCCCGT\nCTTGGGCGGGGTGTCCGTGCCCGTGTAAAGCTCCTTCGACGAGTCGAGTTGTTTGGGAATGCAGCTCTAA\nATGGGTGGTAAATTTCATCTAAAGCTAAATACTGGCCGGAGACCGATAGCGCACAAGTAGAGTGATCGAA\nAGATGAAAAGCACTTTGAAAAGAGAGTTAAACAGCACGTGAAATTGTTGAAAGGGAAGCGCTTGCGACCA\nGACTCGCCCGCGGGGTTCAGCCGGCATTCGTGCCGGTGTACTTCCCCGTGGGCGGGCCAGCGTCGGTTTG\nGGCGGCCGGTCAAAGGCCCCTGGAATGTAGTACCCTCCGGGGTACCTTATAGCCAGGGGTGCAATGCGGC\nCAGCCTGGACCGAGGAACGCGCTTCGGCACGGACGCTGGCATAATGGTCGTAAACGAC"},{"key":"aspergillus-atcc-mya-4996","group":"Aspergillus (24)","label":"Aspergillus tubingensis · ATCC MYA-4996 (561 bp)","fasta":">ATCC-MYA-4996 Aspergillus tubingensis · ATCC MYA-4996\nAAGGATCATTACCGAGTGCGGGTCCTTTGGGCCCAACCTCCCATCCGTGTCTATTATACCCTGTTGCTTC\nGGCGGGCCCGCCGCTTGTCGGCCGCCGGGGGGGCGCCTTTGCCCCCCGGGCCCGTGCCCGCCGGAGACCC\nCAACACGAACACTGTCTGAAAGCGTGCAGTCTGAGTTGATTGAATGCAATCAGTTAAAACTTTCAACAAT\nGGATCTCTTGGTTCCGGCATCGATGAAGAACGCAGCGAAATGCGATAACTAATGTGAATTGCAGAATTCA\nGTGAATCATCGAGTCTTTGAACGCACATTGCGCCCCCTGGTATTCCGGGGGGCATGCCTGTCCGAGCGTC\nATTGCTGCCCTCAAGCCCGGCTTGTGTGTTGGGTCGCCGTCCCCCTCTCCGGGGGGACGGGCCCGAAAGG\nCAGCGGCGGCACCGCGTCCGATCCTCGAGCGTATGGGGCTTTGTCACATGCTCTGTAGGATTGGCCGGCG\nCCTGCCGACGTTTTCCAACCATTTTTTCCAGGTTGACCTCGGATCAGGTAGGGATACCCGCTGAACTTAA\nG"},{"key":"aspergillus-atcc-9642","group":"Aspergillus (24)","label":"Aspergillus brasiliensis · ATCC 9642 (1178 bp)","fasta":">ATCC-9642 Aspergillus brasiliensis · ATCC 9642\nGGTTTCCGTAGGTGAACCTGCGGAAGGATCATTACCGAGTGCGGGTCCTTTGGGCCCAACCTCCCATCCG\nTGTCTATTGTACCCTGTTGCTTCGGCGGGCCCGCCGCTTGTCGGCCGCCGGGGGGGCGCCTCTGCCCCCC\nGGGCCCGTGCCCGCCGGAGACCCCAACACGAACCCTGTCTGAAAGCGTGCAGTCTGAGTCGATTGTTTGC\nAATCAGTTAAAACTTTCAACAATGGATCTCTTGGTTCCGGCATCGATGAAGAACGCAGCGAAATGCGATA\nACTAATGTGAATTGCAGAATTCAGTGAATCATCGAGTCTTTGAACGCACATTGCGCCCCCTGGTATTCCG\nGGGGGCATGCCTGTCCGAGCGTCATTGCTGCCCTCAAGCCCGGCTTGTGTGTTGGGTCGCCGTCCCCTCT\nCTCCGGGGGGACGGGCCCGAAAGGCAGCGGCGGCACCGCGTCCGATCCTCGAGCGTATGGGGCTTTGTCA\nCATGCTCTGTAGGATTGGCCGGCGCCTGCCGACGTTTTCCAACCATTCTTTCCAGGTTGACCTCGGATCA\nGGTAGGGATACCCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACCAACCGGGATTGCCTCAG\nTAACGGCGAGTGAAGCGGCAAGAGCTCAAATTTGAAAGCTGGCTCCTTCGGAGTCCGCATTGTAATTTGC\nAGAGGATGCTTTGGGTGCGGCCCCCGTCTAAGTGCCCTGGAACGGGCCGTCAGAGAGGGTGAGAATCCCG\nTCTTGGGCGGGGTGTCCGTGCCCGTGTAAAGCTCCTTCGACGAGTCGAGTTGTTTGGGAATGCAGCTCTA\nAATGGGTGGTAAATTTCATCTAAAGCTAAATACTGGCCGGAGACCGATAGCGCACAAGTAGAGTGATCGA\nAAGATGAAAAGCACTTTGAAAAGAGAGTTAAACAGCACGTGAAATTGTTGAAAGGGAAGCGCTTGCGACC\nAGACTCGCCCGCGGGGTTCAGCCGGCATTCGTGCCGGTGTACTTCCCCGTGGGCGGGCCAGCGTCGGTTT\nGGGCGGCCGGTCAAAGGCCCCTGGAATGTAGTGCCCTCCGGGGCACCTTATAGCCAGGGGTGCAATGCGG\nCCAGCCTGGACCGAGGAACGCGCTTCGGCACGGACGCTGGCATAATGGTCGTAAACGA"},{"key":"aspergillus-atcc-reference-16873","group":"Aspergillus (24)","label":"Aspergillus japonicus · ATCC 16873 (594 bp)","fasta":">ATCC-reference-16873 Aspergillus japonicus · ATCC 16873\nGAAGTAAAAGTCGTAACAAGGTTTCCGTAGGTGAACCTGCGGAAGGATCATTACCGAGTGCTGGGTCCTT\nCGGGGCCCAACCTCCCACCCGTGCTTACCGTACCCTGTTGCTTCGGCGGGCCCGCCTTCGGGCGGCCCGG\nGGCCTGCCCCCGGGACCGCGCCCGCCGGAGACCCCAATGGAACACTGTCTGAAAGCGTGCAGTCTGAGTT\nGATTGATACCAATCAGTTAAAACTTTCAACAATGGATCTCTTGGTTCCGGCATCGATGAAGAACGCAGCG\nAAATGCGATAACTAATGTGAATTGCAGAATTCAGTGAATCATCGAGTCTTTGAACGCACATTGCGCCCCC\nTGGTATTCCGGGGGGCATGCCTGTCCGAGCGTCATTTCTCCCCTCCAGCCCCGCTGGTTGTTGGGCCGCG\nCCCCCCGGGGGCGGGCCTCGAGAGAAACGGCGGCACCGTCCGGTCCTCGAGCGTATGGGGCTCTGTCACC\nCGCTCTATGGGCCCGGCCGGGGCTTGCCTCGACCCCCAATCTTCTCAGATTGACCTCGGATCAGGTAGGG\nATACCCGCTGAACTTAAGCATATCAATAAGCGGA"},{"key":"fusarium-mg274294-1","group":"Fusarium (6)","label":"Fusarium proliferatum · MG274294.1 (1624 bp)","fasta":">MG274294.1 Fusarium proliferatum · MG274294.1\nAAGTCGTAACAAGGTCTCCGTTGGTGAACCAGCGGAGGGATCATTACCGAGTTTACAACTCCCAAACCCC\nTGTGAACATACCAATTGTTGCCTCGGCGGATCAGCCCGCTCCCGGTAAAACGGGACGGCCCGCCAGAGGA\nCCCCTAAACTCTGTTTCTATATGTAACTTCTGAGTAAAACCATAAATAAATCAAAACTTTCAACAACGGA\nTCTCTTGGTTCTGGCATCGATGAAGAACGCAGCAAAATGCGATAAGTAATGTGAATTGCAGAATTCAGTG\nAATCATCGAATCTTTGAACGCACATTGCGCCCGCCAGTATTCTGGCGGGCATGCCTGTTCGAGCGTCATT\nTCAACCCTCAAGCCCCCGGGTTTGGTGTTGGGGATCGGCGAGCCCTTGCGGCAAGCCGGCCCCGAAATCT\nAGTGGCGGTCTCGCTGCAGCTTCCATTGCGTAGTAGTAAAACCCTCGCAACTGGTACGCGGCGCGGCCAA\nGCCGTTAAACCCCCAACTTCTGAATGTTGACCTCGGATCAGGTAGGAATACCCGCTGAACTTAAGCATAT\nCAATAAGCGGAGGAAAAGAAACCAACAGGGATTGCCCTAGTAACGGCGAGTGAAGCGGCAACAGCTCAAA\nTTTGAAATCTGGCTCTCGGGCCCGAGTTGTAATTTGTAGAGGATACTTTTGATGCGGTGCCTTCCGAGTT\nCCCTGGAACGGGACGCCATAGAGGGTGAGAGCCCCGTCTGGTTGGATGCCAAATCTCTGTAAAGTTCCTT\nCGACGAGTCGAGTAGTTTGGGAATGCTGCTCTAAATGGGAGGTATATGTCTTCTAAAGCTAAATACCGGC\nCAGAGACCGATAGCGCACAAGTAGAGTGATCGAAAGATGAAAAGCACTTTGAAAAGAGAGTTAAAAAGTA\nCGTGAAATTGTTGAAAGGGAAGCGTTTATGACCAGACTTGGGCTTGGTTAATCATCTGGGGTTCTCCCCA\nGTGCACTTTTCCAGTCCAGGCCAGCATCAGTTTTCCCCGGGGGATAAAGACTTCGGGAATGTGGCTCTCT\nTCGGGGAGTGTTATAGCCCGTTGTGTAATACCCTGGGGGGGACTGAGGTTCGCGCATCTGCAAGGATGCT\nGGCGTAATGGTCATCAACGACCCGTCTTGAAACACGGACCAAGGAGTCGTCTTCGTATGCGAGTGTTCGG\nGTGTCAAACCCCTACGCGTAATGAAAGTGAACGCAGGTGAGAGCTTCGGCGCATCATCGACCGATCCTGA\nTGTTCTCGGATGGATTTGAGTAAGAGCATACGGGGCCGGACCCGAAAGAAGGTGAACTATGCCTGTATAG\nGGTGAAGCCAGAGGAAACTCTGGTGGAGGCTCGCAGCGGTTCTGACGTGCAAATCGATCGTCAAATATGG\nGCATGGGGGCGAAAGACTAATCGAACCTTCTAGTAGCTGGTTTCCGCCGAAGTTTCCCTCAGGATAGCAG\nTGTTGAACTCAGTTTTATGAGGTAAAGCGAATGATTAGGGACTCGGGGGCGCTATTTAGCCTTCATCCAT\nTCTCAAACTTTAAATATGTAAGAAGCTCTTGTTGCTTAATTGAACGTGAGCATTCGAATGTATCAACACT\nAGTGGGCCATTTTT"},{"key":"fusarium-mg274310-1","group":"Fusarium (6)","label":"Fusarium oxysporum · MG274310.1 (1611 bp)","fasta":">MG274310.1 Fusarium oxysporum · MG274310.1\nAAGTCGTAACAAGGTCTCCGTTGGTGAACCAGCGGAGGGATCATTACCGAGTTTACAACTCCCAAACCCC\nTGTGAACATACCACTTGTTGCCTCGGCGGATCAGCCCGCTCCCGGTAAAACGGGACGGCCCGCCAGAGGA\nCCCCTAAAACTCTGTTTCTATATGTAACTTCTGAGTAAAACCATAAATAAATCAAAACTTTCAACAACGG\nATCTCTTGGTTCTGGCATCGATGAAGAACGCAGCAAAATGCGATAAGTAATGTGAATTGCAGAATTCAGT\nGAATCATCGAATCTTTGAACGCACATTGCGCCCGCCAGTATTCTGGCGGGCATGCCTGTTCGAGCGTCAT\nTTCAACCCTCAAGCACAGCTTGGTGTTGGGACTCGCGTTAATTCGCGTTCCTCAAATTGATTGGCGGTCA\nCGTCGAGCTTCCATAGCGTAGTAGTAAAACCCTCGTTACTGGTAATCGTCGCGGCCACGCCGTTAAACCC\nCAACTTCTGAATGTTGACCTCGGATCAGGTAGGAATACCCGCTGAACTTAAGCATATCAATAAGCGGAGG\nAAAAGAAACCAACAGGGATTGCCCTAGTAACGGCGAGTGAAGCGGCAACAGCTCAAATTTGAAATCTGGC\nTCTCGGGCCCGAGTTGTAATTTGTAGAGGATACTTTTGATGCGGTGCCTTCCGAGTTCCCTGGAACGGGA\nCGCCATAGAGGGTGAGAGCCCCGTCTGGTTGGATGCCAAATCTCTGTAAAGTTCCTTCAACGAGTCGAGT\nAGTTTGGGAATGCTGCTCTAAATGGGAGGTATATGTCTTCTAAAGCTAAATACCGGCCAGAGACCGATAG\nCGCACAAGTAGAGTGATCGAAAGATGAAAAGCACTTTGAAAAGAGAGTTAAAAAGTACGTGAAATTGTTG\nAAAGGGAAGCGTTTATGACCAGACTTGGGCTTGGTTAATCATCTGGGGTTCTCCCCAGTGCACTTTTCCA\nGTCCAGGCCAGCATCAGTTTTCCCCGGGGGATAAAGACGGCGGGAATGTGGCTCTCTTCGGGGAGTGTTA\nTAGCCCACCGTGTAATACCCTGGGGGGGACTGAGGTTCGCGCATCTGCAAGGATGCTGGCGTAATGGTCA\nTCAACGACCCGTCTTGAAACACGGACCAAGGAGTCGTCTTCGTATGCGAGTGTTCGGGTGTCAAACCCCT\nACGCGTAATGAAAGTGAACGCAGGTGAGAGCTTCGGCGCATCATCGACCGATCCTGATGTTCTCGGATGG\nATTTGAGTAAGAGCATACGGGGCCGGACCCGAAAGAAGGTGAACTATGCCTGTATAGGGTGAAGCCAGAG\nGAAACTCTGGTGGAGGCTCGCAGCGGTTCTGACGTGCAAATCGATCGTCAAATATGGGCATGGGGGCGAA\nAGACTAATCGAACCTTCTAGTAGCTGGTTTCCGCCGAAGTTTCCCTCAGGATAGCAGTGTTGAACTCAGT\nTTTATGAGGTAAAGCGAATGATTAGGGACTCGGGGGCGCTATTTAGCCTTCATCCATTCTCAAACTTTAA\nATATGTAAGAAGCTCTTGTTGCTTAATTGAACGTGAGCATTCGAATGTATCAACACTAGTGGGCCATTTT\nT"},{"key":"fusarium-kt313633-1","group":"Fusarium (6)","label":"Fusarium solani · KT313633.1 (1166 bp)","fasta":">KT313633.1 Fusarium solani · KT313633.1\nTGGAAGTAAAAAGTCGTAACAAGGTCTCCGTTGGTGAACCAGCGGAGGGATCATTACCGAGTTATACAAC\nTCATCAACCCTGTGAACATACCTAAAACGTTGCTTCGGCGGGAACAGACGGCCCTGTAACAACGGGCCGC\nCCCCGCCAGAGGACCCCTAACTCTGTTTTTATAATGTTTTTCTGAGTAAACAAGCAAATAAATTAAAACT\nTTCAACAACGGATCTCTTGGCTCTGGCATCGATGAAGAACGCAGCGAAATGCGATAAGTAATGTGAATTG\nCAGAATTCAGTGAATCATCGAATCTTTGAACGCACATTGCGCCCGCCAGTATTCTGGCGGGCATGCCTGT\nTCGAGCGTCATTACAACCCTCAGGCCCCCGGGCCTGGCGTTGGGGATCGGCAGAAGCCCCCTGTGGGCAC\nACGCCGTCCCTCAAATACAGTGGCGGTCCCGCCGCAGCTTCCATTGCGTAGTAGCTAACACCTCGCAACT\nGGAGAGCGGCGCGGCCATGCCGTAAAACACCCAACTTCTGAATGTTGACCTCGAATCAGGTAGGAATACC\nCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACCAACAGGGATTGCCCCAGTAACGGCGAGTG\nAAGCGGCAACAGCTCAAATTTGAAATCTGGCTCTCGGGCCCGAGTTGTAATTTGTAGAGGATGCTTTTGG\nTGAGGTGCCTTCCGAGTTCCCTGGAACGGGACGCCATAGAGGGTGAGAGCCCCGTCTGGTTGGACACCGA\nTCCTCTGTAAAGCTCCTTCGACGAGTCGAGTAGTTTGGGAATGCTGCTCTAAATGGGAGGTATATGTCTT\nCTAAAGCTAAATACCGGCCAGAGACCGATAGCGCACAAGTAGAGTGATCGAAAGATGAAAAGAACTTTGA\nAAAGAGAGTTAAACAGTACGTGAAATTGTTGAAAGGGAAGCGCTTGTGACCAGACTTGGGCTTGGTTGAT\nCATCCGGGGTTCTCCCCGGTGCACTCTTCCGGCTCAGGCCAGCATCAGTTCGCCCTGGGGGATAAAGGCT\nTCGGGAATGTGGCTCTCTCCGGGGAGTGTTATAGCCCGCTGCGTAATACCCTGTGGCGGACTGAGGTTCG\nCGCATTCGCAAGGATGCTGGCGTAATGGTCATCAGTGACCCGTCTT"},{"key":"fusarium-pp345624-1","group":"Fusarium (6)","label":"Fusarium commune · PP345624.1 (813 bp)","fasta":">PP345624.1 Fusarium commune · PP345624.1\nTACCGAGTTTACAACTCCCAAACCCCTGTGAACATACCACTTGTTGCCTCGGCGGATCAGCCCGCTCCCG\nGTAAAACGGGACGGCCCGCCAGAGGACCCCTAAACTCTGTTTCTATATGTAACTTCTGAGTAAAACCATA\nAATAAATCAAAACTTTCAACAACGGATCTCTTGGTTCTGGCATCGATGAAGAACGCAGCAAAATGCGATA\nAGTAATGTGAATTGCAGAATTCAGTGAATCATCGAATCTTTGAACGCACATTGCGCCCGCCAGTATTCTG\nGCGGGCATGCCTGTTCGAGCGTCATTTCAACCCTCAAGCCCTCGGGTTTGGTGTTGGGGATCGGCGAGCC\nCTTGCGGCAAGCCGGCCCCGAAATCTAGTGGCGGTCTCGCTGCAGCCTCCATTGCGTAGTAGTAAAACCC\nTCGCAACTGGAACGCGGCGCGGCCAAGCCGTTAAACCCCCAACTTCTGAATGTTGACCTCGGATCAGGTA\nGGAATACCCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACCAACAGGGATTGCCCTAGTAAC\nGGCGAGTGAAGCGGCAACAGCTCAAATTTGAAATCTGGCTCTCGGGCCCGAGTTGTAATTTGTAGAGGAT\nGCTTTTGATGCGGTGCCTTCCGAGTTCCCTGGAACGGGACGCCATAGAGGGTGAGAGCCCCGTCTGGTTG\nGATGCCAAATCTCTGTAAAGCTCCTTCAACGAGTCGAGTAGTTTGGGAATGCTGCTCTAAATGGGAGGTA\nTATGTCTTCTAAAGCTAAATACCGGCCAGAGACCGATAGCGCA"},{"key":"fusarium-atcc-reference-96289","group":"Fusarium (6)","label":"Fusarium oxysporum · ATCC 96289 (506 bp)","fasta":">ATCC-reference-96289 Fusarium oxysporum · ATCC 96289\nAGGGATCATTACCGAGTTTACAACTCCCAAACCCCTGTGAACATACCACTTGTTGCCTCGGCGGATCAGC\nCCGCTCCCGGTAAAACGGGACGGCCCGCCAGAGGACCCCTAAACTCTGTTTCTATATGTAACTTCTGAGT\nAAAACCATAAATAAATCAAAACTTTCAACAACGGATCTCTTGGTTCTGGCATCGATGAAGAACGCAGCAA\nAATGCGATAAGTAATGTGAATTGCAGAATTCAGTGAATCATCGAATCTTTGAACGCACATTGCGCCCGCC\nAGTATTCTGGCGGGCATGCCTGTTCGAGCGTCATTTCAACCCTCAAGCACAGCTTGGTGTTGGGACTCGC\nGTTAATTCGCGTTCCCCAAATTGATTGGCGGTCACGTCGAGCTTCCATAGCGTAGTAGTAAAACCCTCGT\nTACTGGTAATCGTCGCGGCCACGCCGTTAAACCCCAACTTCTGAATGTTGACCTCGGATCAGGTAGGAAT\nACCCGCTGAACTTAAG"},{"key":"fusarium-atcc-reference-52628","group":"Fusarium (6)","label":"Fusarium solani · ATCC 52628 (529 bp)","fasta":">ATCC-reference-52628 Fusarium solani · ATCC 52628\nAGGGATCATTACCGAGTTATTCAACTCATCAACCCTGTGAACATACCTAAACGTTGCTTCGGCGGGAATA\nGACGGCCCCGTGAAACGGGCCGCCCCCGCCAGAGGACCCTTAACTCTGTTTCTATAATGTTTCTTCTGAG\nTAAAACAAGCAAATAAATTAAAACTTTCAACAACGGATCTCTTGGCTCTGGCATCGATGAAGAACGCAGC\nGAAATGCGATAAGTAATGTGAATTGCAGAATTCAGTGAATCATCGAATCTTTGAACGCACATTGCGCCCG\nCCAGTATTCTGGCGGGCATGCCTGTTCGAGCGTCATTACAACCCTCAGGCCCCCGGGCCTGGCGTTGGGG\nATCGGCGGAGCCTCTCTGTGGGCACACGCCGTCCCCCAAATACAGTGGCGGTCCCGCCGCAGCTTCCATC\nGCGTAGTAGCTAACACCTCGCGACTGGAGAGCGGCGCGGCCACGCCGTAAAACACCCAACTTTTCTGAAG\nTTGACCTCGAATCAGGTAGGAATACCCGCTGAACTTAAG"},{"key":"psilocybe-e6","group":"Psilocybe (25)","label":"E6 · P. ochraceocentrata (610 bp)","fasta":">E6 E6 · P. ochraceocentrata\nTTGAATAACTTTGGCGTGGTTGTAGCTGGCCCTCTCGGGGGCATGTGCTCGCCCGTCATCTTTATATTTC\nCACCTGTGCACTTTTTGTAGATCATTGTTTTTGGAAGTTGGATTGAAGTCAGAGAGTAATCTCTGATGAA\nTTGAAGGCTTTCTCAATGGTGGTCTACGTTTTCATATACTCCAATGAATGTAACAGAATGTATCTATATG\nGCCTTGTGCCTATAAAACAATATACAACTTTCAGCAACGGATCTCTTGGCTCTCGCATCGATGAAGAACG\nCAGCGAAATGCGATAAGTAATGTGAATTGCAGAATTCAGTGAATCATCGAATCTTTGAACGCACCTTGCG\nCTCCTTGGTATTCCGAGGAGCATGCCTGTTTGAGTGTCATTAAATTCTCAACCTTACCAGCTTTTGTTAG\nCTTGTGTAATGGCTTGGACTTGGGGGTTTATTTTGCCGGCTTCTTACGAAGTCAGCTCCCCTTAAATGCA\nTTAGCCGGCTGCCCGCTGTGGACCGTCTATTGGTGTGATAATTATCTACGCCGTGGATGTCTGCTATTAA\nTGGGTTGAAGCTGCTTCAAACCGTCTGTTTACTCAGACAATTAATGACAA"},{"key":"psilocybe-e7","group":"Psilocybe (25)","label":"E7 · P. Nat (PNAT-ac77a0) (724 bp)","fasta":">E7 E7 · P. Nat (PNAT-ac77a0)\nTTGAATAACTTTGGCGTGGTTGTAGCTGGCCCTCTCGGGGGCATGTGCTCGCCCGTCATCTTTATATCTC\nCACCTGTGCACTTTTTGTAGATCATCGTTTTGGAAGCTGGATTGAAGTCGGAGAGGTCACTCTCTGATGA\nATTGAAGGCTTTCTCAATGGCGGTCTATGTTTTCATATACTCCAATGAATGTAACAGAATGTATCTATAT\nGGCCTTGTGCCTATAAAACAATATACAACTTTCAGCAACGGATCTCTTGGCTCTCGCATCGATGAAGAAC\nGCAGCGAAATGCGATAAGTAATGTGAATTGCAGAATTCAGTGAATCATCGAATCTTTGAACGCACCTTGC\nGCTCCTTGGTATTCCGAGGAGCATGCCTGTTTGAGTGTCATTAAATTCTCAACCTTACCAGCTTTTGTTA\nGCTTGTGTAATGGCTTGGACTTGGGGGTTCTTTTGCCGGCTTCTTACGAAGTCAGCTCCCCTTAAATGCA\nTTAGCCGGCTGCCCGCTGTGGACCGTCTATTGGTGTGATAATTATCTACGCCGTGGATGTCTGCTATAAT\nGGGTTGAAGCTGCTTCTAACCGTCTGTTCAGTCAGACAATTAATGACAATTTGACCTCAAATCAGGTAGG\nACTACCCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACTAACAAGGATTCCCCTAGTAACTG\nCGAGTGAAGCGGGAAAAGCTCAAA"},{"key":"psilocybe-psp99901","group":"Psilocybe (25)","label":"P. cubensis Hillbilly (PSP99901) (725 bp)","fasta":">PSP99901 P. cubensis Hillbilly (PSP99901)\nTTGAATAACTTTGGCGTGGTTGTAGCTGGCCCTCTCGGGGGCATGTGCTCGCCCGTCATCTTTATATTTC\nCACCTGTGCACTTTTTGTAGATCATTGTTTTTGGAAGCTGGATTGAAGTCAGAGATTACTCTCTGATGAA\nTTGAAGGCTTTCTCAATGATGGTCTACGTTTTCATATACTCCAATGAATGTAACAGAATGTATCTATATG\nGCCTTGTGCCTATAAAACAATATACAACTTTCAGCAACGGATCTCTTGGCTCTCGCATCGATGAAGAACG\nCAGCGAAATGCGATAAGTAATGTGAATTGCAGAATTCAGTGAATCATCGAATCTTTGAACGCACCTTGCG\nCTCCTTGGTATTCCGAGGAGCATGCCTGTTTGAGTGTCATTAAATTCTCAACCTTACCAGCTTTTGTTAG\nCTTGTGTAATGGCTTGGACTTGGGGGTTTATTTTGCCGGCTTCTTACCAAGTCAGCTCCCCTTAAATGCA\nTTAGCCGGCTGCCCGCTGTGGACCGTCTATTGGTGTGATAATTATCTACGCCGTGGATGTCTACTATTAA\nTGGGTTGAAGCTGCTTCAAACCGTCTGTTTACTCAGACAATTAATGACAATTTGACCTCAAATCAGGTAG\nGACTACCCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACTAACAAGGATTCCCCTAGTAACT\nGCGAGTGAAGCGGGAAAAGCTCAAA"},{"key":"psilocybe-mgc-penvy-1","group":"Psilocybe (25)","label":"G4 · P. cubensis P. Envy (MGC_Penvy_1) (725 bp)","fasta":">MGC_Penvy_1 G4 · P. cubensis P. Envy (MGC_Penvy_1)\nTTGAATAACTTTGGCGTGGTTGTAGCTGGCCCTCTCGGGGGCATGTGCTCGCCCGTCATCTTTATATTTC\nCACCTGTGCACTTTTTGTAGATCATTGTTTTTGGAAGCTGGATTGAAGTCAGAGATTACTCTCTGATGAA\nTTGAAGGCTTTCTCAATGATGGTCTACGTTTTCATATACTCCAATGAATGTAACAGAATGTATCTATATG\nGCCTTGTGCCTATAAAACAATATACAACTTTCAGCAACGGATCTCTTGGCTCTCGCATCGATGAAGAACG\nCAGCGAAATGCGATAAGTAATGTGAATTGCAGAATTCAGTGAATCATCGAATCTTTGAACGCACCTTGCG\nCTCCTTGGTATTCCGAGGAGCATGCCTGTTTGAGTGTCATTAAATTCTCAACCTTACCAGCTTTTGTTAG\nCTTGTGTAATGGCTTGGACTTGGGGGTTTATTTTGCCGGCTTCTTACCAAGTCAGCTCCCCTTAAATGCA\nTTAGCCGGCTGCCCGCTGTGGACCGTCTATTGGTGTGATAATTATCTACGCCGTGGATGTCTACTATTAA\nTGGGTTGAAGCTGCTTCAAACCGTCTGTTTACTCAGACAATTAATGACAATTTGACCTCAAATCAGGTAG\nGACTACCCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACTAACAAGGATTCCCCTAGTAACT\nGCGAGTGAAGCGGGAAAAGCTCAAA"},{"key":"psilocybe-srr30663520","group":"Psilocybe (25)","label":"P. ochraceocentrata holotype · BUL:8013 · SRR30663520 (800 bp)","fasta":">SRR30663520 P. ochraceocentrata holotype · BUL:8013\nTTGAATAACTTTGGCGTGGTTGTAGCTGGCCCTCTCGGGGGCATGTGCTCGCCCGTCATCTTTATATTTC\nCACCTGTGCACTTTTTGTAGATCATTGTTTTTGGAAGTTGGATTGAAGTCAGAGAGTAATCTCTGATGAA\nTTGAAGGCTTTCTCAATGGTGGTCTACGTTTTCATATACTCCAATGAATGTAACAGAATGTATCTATATG\nGCCTTGTGCCTATAAAACAATATACAACTTTCAGCAACGGATCTCTTGGCTCTCGCATCGATGAAGAACG\nCAGCGAAATGCGATAAGTAATGTGAATTGCAGAATTCAGTGAATCATCGAATCTTTGAACGCACCTTGCG\nCTCCTTGGTATTCCGAGGAGCATGCCTGTTTGAGTGTCATTAAATTCTCAACCTTACCAGCTTTTGTTAG\nCTTGTGTAATGGCTTGGACTTGGGGGTTTATTTTGCCGGCTTCTTACGAAGTCAGCTCCCCTTAAATGCA\nTTAGCCGGCTGCCCGCTGTGGACCGTCTATTGGTGTGATAATTATCTACGCCGTGGATGTCTGCTATTAA\nTGGGTTGAAGCTGCTTCAAACCGTCTGTTTACTCAGACAATTAATGACAATTTGACCTCAAATCAGGTAG\nGACTACCCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACTAACAAGGATTCCCCTAGTAACT\nGCGAGTGAAGCGGGAAAAGCTCAAATTTAAAATCTGGCGGTCTTTGGCCGTCCGAGTTGTAATCTAGAGA\nAGTGTTATCCGCGCTGGACCGTGTACAAGT"},{"key":"psilocybe-pq315824-1","group":"Psilocybe (25)","label":"P. ochraceocentrata type · PQ315824.1 (623 bp)","fasta":">PQ315824.1 P. ochraceocentrata type\nCATTATTGAATAACTTTGGCGTGGTTGTAGCTGGCCCTCTCGGGGGCATGTGCTCGCCCGTCATCTTTAT\nATTTCCACCTGTGCACTTTTTGTAGATCATTGTTTTTGGAAGTTGGATTGAAGTCAGAGAGTAATCTCTG\nATGAATTGAAGGCTTTCTCAATGGTGGTCTACGTTTTCATATACTCCAATGAATGTAACAGAATGTATCT\nATATGGCCTTGTGCCTATAAAACAATATACAACTTTCAGCAACGGATCTCTTGGCTCTCGCATCGATGAA\nGAACGCAGCGAAATGCGATAAGTAATGTGAATTGCAGAATTCAGTGAATCATCGAATCTTTGAACGCACC\nTTGCGCTCCTTGGTATTCCGAGGAGCATGCCTGTTTGAGTGTCATTAAATTCTCAACCTTACCAGCTTTT\nGTTAGCTTGTGTAATGGCTTGGACTTGGGGGTTTATTTTGCCGGCTTCTTACGAAGTCAGCTCCCCTTAA\nATGCATTAGCCGGCTGCCCGCTGTGGACCGTCTATTGGTGTGATAATTATCTACGCCGTGGATGTCTGCT\nATTAATGGGTTGAAGCTGCTTCAAACCGTCTGTTTACTCAGACAATTAATGACAATTTGACCT"},{"key":"psilocybe-pq315827-1","group":"Psilocybe (25)","label":"P. cubensis type · PQ315827.1 (623 bp)","fasta":">PQ315827.1 P. cubensis type\nCATTATTGAATAACTTTGGCGTGGTTGTAGCTGGCCCTCTCGGGGGCATGTGCTCGCCCGTCATCTTTAT\nATTTCCACCTGTGCACTTTTTGTAGATCATTGTTTTTGGAAGCTGGATTGAAGTCAGAGATTACTCTCTG\nATGAATTGAAGGCTTTCTCAATGATGGTCTACGTTTTCATATACTCCAATGAATGTAACAGAATGTATCT\nATATGGCCTTGTGCCTATAAAACAATATACAACTTTCAGCAACGGATCTCTTGGCTCTCGCATCGATGAA\nGAACGCAGCGAAATGCGATAAGTAATGTGAATTGCAGAATTCAGTGAATCATCGAATCTTTGAACGCACC\nTTGCGCTCCTTGGTATTCCGAGGAGCATGCCTGTTTGAGTGTCATTAAATTCTCAACCTTACCAGCTTTT\nGTTAGCTTGTGTAATGGCTTGGACTTGGGGGTTTATTTTGCCGGCTTCTTACCAAGTCAGCTCCCCTTAA\nATGCATTAGCCGGCTGCCCGCTGTGGACCGTCTATTGGTGTGATAATTATCTACGCCGTGGATGTCTACT\nATTAATGGGTTGAAGCTGCTTCAAACCGTCTGTTTACTCAGACAATTAATGACAATTTGACCT"},{"key":"psilocybe-pq315829-1","group":"Psilocybe (25)","label":"P. natalensis type · PQ315829.1 (622 bp)","fasta":">PQ315829.1 P. natalensis type\nCATTATTGAATAACTTTGGCGTGGTTGTAGCTGGCCCTCTCGGGGGCATGTGCTCGCCTGTCATCTTTAT\nATCTCCACCTGTGCACTTTTTGTAGATCATCGTTTTGGAAGCTGGATTGAAGTCGGAGAGGTCACTCTCT\nGATGAATTGAAGGCTTTCTCAATGGCGGTCTATGTTTTCATATACTCCAATGAATGTAACAGAATGTATC\nTATATGGCCTTGTGCCTATAAAACAATATACAACTTTCAGCAACGGATCTCTTGGCTCTCGCATCGATGA\nAGAACGCAGCGAAATGCGATAAGTAATGTGAATTGCAGAATTCAGTGAATCATCGAATCTTTGAACGCAC\nCTTGCGCTCCTTGGTATTCCGAGGAGCATGCCTGTTTGAGTGTCATTAAATTCTCAACCTTACCAGCTTT\nTGTTAGCTTGTGTAATGGCTTGGACTTGGGGGTTCTTTTGCCGGCTTCTTACGAAGTCAGCTCCCCTTAA\nATGCATTAGCCGGCTGCCCGCTGTGGACCGTCTATTGGTGTGATAATTATCTACGCCGTGGATGTCTGCT\nATAATGGGTTGAAGCTGCTTCTAACCGTCTGTTCAATCAGACAATTAATGACAATTTGACCT"},{"key":"psilocybe-he994444","group":"Psilocybe (25)","label":"P. cyanescens voucher · HE994444 (744 bp)","fasta":">HE994444 P. cyanescens voucher\nGATCATTATTGAATAACTTTGGCGTGGTTGTAGCTGGTCCTCTCGGGGGCATGTGCTCGCCCGTCATCTT\nTATATCTCCACCTGTGCACCTTTTGTAGACGTTGAAACTGGATAGGAGAGGGACTTGTCCTTCAAGTTGA\nAGGATTTTTCGGCGCTCTACGTTTTCATATACCCCAAAGAATGTAACAGAATGTATCTTATGGCTTTATG\nCCTATAAACTATATACAACTTTCAGCAACGGATCTCTTGGCTCTCGCATCGATGAAGAACGCAGCGAAAT\nGCGATAAGTAATGTGAATTGCAGAATTCAGTGAATCATCGAATCTTTGAACGCACCTTGCGCTCCTTGGT\nATTCCGAGGAGCATGCCTGTTTGAGTGTCATTAAATTCTCAACCTTACCAGCTTTTGTTAGCTTGTGTAA\nTGGCTTGGACTTGGGGGTCTTTTGCCGGCTTCTCTCGAGATGTCAGCTCCCCTTAAATGTATTAGCCGGC\nTGCCCGCTGTGGACCGTCTATTGGTGTGATAATTATCTACGCCGTGGACGTCTGCTCTCAATGGGTTGAA\nGCTGCTTCTAACCGTCCGTTTATTCGGACAGCACATAATGACAATTTGACCTCAAATCAGGTAGGACTAC\nCCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACTAACAAGGATTCCCCTAGTAACTGCGAGT\nGAAGCGGGAAAAGCTCAAATTTAAAATCTGGCGGTCTTTGGCTG"},{"key":"psilocybe-gu565173-1","group":"Psilocybe (25)","label":"P. azurescens voucher · GU565173.1 (736 bp)","fasta":">GU565173.1 P. azurescens voucher\nGATCATTATTGAATAACTTTGGCGTGGTTGTAGCTGGTCCTCTCGGGGGCATGTGCTCGCCYGTCATCTT\nTATATCTCCACCTGTGCACCTTTTGTAGACGTTGAAACTGGATAGGAGAGGGACTTGTCCTTCAAKTTAA\nAGGTTTTTCGGCGCTCTACGTTTTCATATACCCCAAAGAATGTAACAGAATGTATCTTATGGCTTTATGC\nCTATAAACTATATACAACTTTCAGCAACGGATCTCTTGGCTCTCGCATCGATGAAGAACGCAGCGAAATG\nCGATAAGTAATGTGAATTGCAGAATTCAGTGAATCATCGAATCTTTGAACGCACCTTGCGCTCCTTGGTA\nTTCCGAGGAGCATGCCTGTTTGAGTGTCATTAAATTCTCAACCTTACCAGCTTTTGTTAGCTTGTGTAAT\nGGCTTGGACTTGGGGGTMTTTTGCCGGCTTCTCTYGAGATGTCAGCTCCCCTTAAATGCATTAGCCGGCT\nGCCCGCTGTGGACCGTCTATTGGTGTGATAATTATCTACGCCGTGGACGTCTGCTCTCAATGGGTTGAAG\nCTGCTTCTAACCGTCCGTTCATTCGGACAGCACATAATGACAATTTGACCTCAAATCAGGTAGGACTACC\nCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACTAACAAGGATTCCCCTAGTAACTGCGAGTG\nAAGCGGGAAAAGCTCAAATTTAAAATCTGGCGGTCT"},{"key":"psilocybe-he994440","group":"Psilocybe (25)","label":"P. allenii holotype · HE994440 (774 bp)","fasta":">HE994440 P. allenii holotype\nGATCATTATTGAATAACTTTGGCGTGGTTGTAGCTGGTCCTCTCGGGGGCATGTGCTCGCCCGTCATCTT\nTATATCTCCACCTGTGCACCTTTTGTAGACGTTGGAACTGGATAGGAGAGGGACTTGTCCTTCAAGTTGA\nAGGTTTTTTCGGCGCTCTACGTTTTCATATACCCCAAAGAATGTAACAGAATGTATCTTATGGCTTTATG\nCCTATAAACTATATACAACTTTCAGCAACGGATCTCTTGGCTCTCGCATCGATGAAGAACGCAGCGAAAT\nGCGATAAGTAATGTGAATTGCAGAATTCAGTGAATCATCGAATCTTTGAACGCACCTTGCGCTCCTTGGT\nATTCCGAGGAGCATGCCTGTTTGAGTGTCATTAAATTCTCAACCTTACCAGCTTTTGTTAGCTTGTGTAA\nTGGCTTGGACTTGGGGGTATTTTGCCGGCTTCTCTTGAGATGTCAGCTCCCCTTAAATGCATTAGCCGGC\nTGCCCGCTGTGGACCGTCTATTGGTGTGATAATTATCTACGCCGTGGACGTCTGCTCTCAATGGGTTGAA\nGCTGCTTCTAACCGTCCGTTTATTCGGACAGCACATAATGACAATTTGACCTCAAATCAGGTAGGACTAC\nCCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACTAACAAGGATTCCCCTAGTAACTGCGAGT\nGAAGCGGGAAAAGCTCAAATTTAAAATCTGGCGGTCTTTGGCTGTCCGAGTTGTAATCTAGAGAAGTGTT\nATCC"},{"key":"psilocybe-mh220315-1","group":"Psilocybe (25)","label":"P. tampanensis (GenBank label) · MH220315.1 (946 bp)","fasta":">MH220315.1 P. tampanensis (GenBank label)\nACTTGGTTGTAGCTGGTCCTCTAGGGGACATGTGCTCGCCTTGTCATCTTTATCTATCCACCTGTGAACC\nTTTTGTAGACTTGGAACTAGTGAATGGGAGAGCATGCTCTCTTTGAAGCTATACCAGGCCTATGTTTTCA\nTATACCCCAAAGAATGTAACAGAATGTATTGTATGGCCTTGTGCCTATAAATCATATACAACTTTCAGCA\nACGGATCTCTTGGCTCTCGCATCGATGAAGAACGCAGCGAAATGCGATAAGTAATGTGAATTGCAGAATT\nCAGTGAATCATCGAATCTTTGAACGCACCTTGCGCTCCTTGGTATTCCGAGGAGCATGCCTGTTTGAGTG\nTCATTAAATTCTCAACCTTACCAGCTTTTGCTGATAATGGCTTGGATGTGGGGGTTTCATTTGCTGGCTT\nCGGTCGGCTCCCCTCAAATGCATTAGCTGGTACCCCGCGCGGAGCCGTCTATTAGTGTGATAATTATCTA\nCGCTGTGGACATCTGCATCAATGGGATTGTACTGCTTCTAACCGTCCATTTACTGGACAATACAATGACA\nATTTGACCTCAAATCAGGTAGGACTACCCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACTA\nACAAGGATTCCCCTAGTAACTGCGAGTGAAGCGGGAAAAGCTCAAATTTAAAATCTGGCGGTCTTTGGCC\nGTCCGAGTTGTAATCTAGAGAAGTGCTATCCGCGCTGGACCGTGTACAAGTCTCCTGGAATGGAGCGTCA\nTAGAGGGTGAGAATCCCGTCTTTGACACGGACTACCAGGGCTTTGTGATGTGCTCTCAAAGAGTCGAGTT\nGTTTGGGAATGCAGCTCAAAATGGGTGGTAAATTCCATCTAAAGCTAAATATTGGCGAGAGACCGATAGC\nGAACAAGTACCGTGAGGGAAAGATGAAAAGAACTTT"},{"key":"psilocybe-hm035077-1","group":"Psilocybe (25)","label":"P. mexicana CBS 831.87 · HM035077.1 (698 bp)","fasta":">HM035077.1 P. mexicana CBS 831.87\nAGGATCATTATTGATGAACTTGACTTGGTTGTAGCTGGTCCTCTAGGGGACATGTGCTCGCCTTGTCATC\nTTTATCTATCCACCTGTGAACCTTTTGTAGACTTGGAACTAGTGAATGGGAGAGCATGCTCTCTTTGAAG\nCTATACCAGGCCTATGTTTTCATATACCCCAAAGAATGTAACAGAATGTATTGTATGGCCTTGTGCCTAT\nAAATCATATACAACTTTCAGCAACGGATCTCTTGGCTCTCGCATCGATGAAGAACGCAGCGAAATGCGAT\nAAGTAATGTGAATTGCAGAATTCAGTGAATCATCGAATCTTTGAACGCACCTTGCGCTCCTTGGTATTCC\nGAGGAGCATGCCTGTTTGAGTGTCATTAAATTCTCAACCTTACCAGCTTTTGCTGATAATGGCTTGGATG\nTGGGGGTTTCATTTGCTGGCTTCGGTCGGCTCCCCTCAAATGCATTAGCTGGTACCCCGCGCGGAGCCGT\nCTATTAGTGTGATAATTATCTACGCTGTGGACATCTGCATCAATGGGATTGTACTGCTTCTAACCGTCCA\nTTTACTGGACAATACAATGACAATTTGACCTCAAATCAGGTAGGACTACCCGCTGAACTTAAGCATATCA\nATAAGCGGAGGAAAAGAAACTAACAAGGATTCCCCTAGTAACTGCGAGTGAAGCGGGAAAAGCTCAAA"},{"key":"psilocybe-jasnjs010000884-1","group":"Psilocybe (25)","label":"P. subaeruginosa · POZ38-4 · JASNJS010000884.1 (752 bp)","fasta":">JASNJS010000884.1 P. subaeruginosa · POZ38-4 · Adelaide, South Australia\nCTGCGGAAGGATCATTATTGAATAACTTTGGCGTGGTTGTAGCTGGTCCTCTCGGGGGCATGTGCTCGCC\nTGTCATCTTTATATCTCCACCTGTGCACCTTTTGTAGACGTTGAAACTGGATAGGAGAGGGACTTGTCCT\nTCAAGTTAAAGGTTTTTCGGCGCTCTACGTTTTCATATACCCCAAAGAATGTAACAGAATGTATCTTATG\nGCTTTATGCCTATAAACTATATACAACTTTCAGCAACGGATCTCTTGGCTCTCGCATCGATGAAGAACGC\nAGCGAAATGCGATAAGTAATGTGAATTGCAGAATTCAGTGAATCATCGAATCTTTGAACGCACCTTGCGC\nTCCTTGGTATTCCGAGGAGCATGCCTGTTTGAGTGTCATTAAATTCTCAACCTTACCAGCTTTTGTTAGC\nTTGTGTAATGGCTTGGACTTGGGGGTCTTTTGCCGGCTTCTCTCGAGATGTCAGCTCCCCTTAAATGCAT\nTAGCCGGCTGCCCGCTGTGGACCGTCTATTGGTGTGATAATTATCTACGCCGTGGACGTCTGCTCTCAAT\nGGGTTGAAGCTGCTTCTAACCGTCCGTTCATTCGGACAGCAGATAATGACAATTTGACCTCAAATCAGGT\nAGGACTACCCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACTAACAAGGATTCCCCTAGTAA\nCTGCGAGTGAAGCGGGAAAAGCTCAAATTTAAAATCTGGCGGTCTTTGGCCG"},{"key":"psilocybe-jasnli010002544-1","group":"Psilocybe (25)","label":"P. subaeruginosa · BRIP75291 · JASNLI010002544.1 (752 bp)","fasta":">JASNLI010002544.1 P. subaeruginosa · BRIP75291 · Ellendale, Tasmania\nCTGCGGAAGGATCATTATTGAATAACTTTGGCGTGGTTGTAGCTGGTCCTCTCGGGGGCATGTGCTCGCC\nTGTCATCTTTATATCTCCACCTGTGCACCTTTTGTAGACGTTGAAACTGGATAGGAGAGGGACTTGTCCT\nTCAAGTTAAAGGTTTTTCGGCGCTCTACGTTTTCATATACCCCAAAGAATGTAACAGAATGTATCTTATG\nGCTTTATGCCTATAAACTATATACAACTTTCAGCAACGGATCTCTTGGCTCTCGCATCGATGAAGAACGC\nAGCGAAATGCGATAAGTAATGTGAATTGCAGAATTCAGTGAATCATCGAATCTTTGAACGCACCTTGCGC\nTCCTTGGTATTCCGAGGAGCATGCCTGTTTGAGTGTCATTAAATTCTCAACCTTACCAGCTTTTGTTAGC\nTTGTGTAATGGCTTGGACTTGGGGGTCTTTTGCCGGCTTCTCTCGAGATGTCAGCTCCCCTTAAATGCAT\nTAGCCGGCTGCCCGCTGTGGACCGTCTATTGGTGTGATAATTATCTACGCCGTGGACGTCTGCTCTCAAT\nGGGTTGAAGCTGCTTCTAACCGTCCGTTCATTCGGACAGCACATAATGACAATTTGACCTCAAATCAGGT\nAGGACTACCCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACTAACAAGGATTCCCCTAGTAA\nCTGCGAGTGAAGCGGGAAAAGCTCAAATTTAAAATCTGGCGGTCTTTGGCCG"},{"key":"psilocybe-jasnlk010000832-1","group":"Psilocybe (25)","label":"P. subaeruginosa · BRIP75289 · JASNLK010000832.1 (752 bp)","fasta":">JASNLK010000832.1 P. subaeruginosa · BRIP75289 · Shelly, Victoria\nTGCGGAAGGATCATTATTGAATAACTTTGGCGTGGTTGTAGCTGGTCCTCTCGGGGGCATGTGCTCGCCT\nGTCATCTTTATATCTCCACCTGTGCACCTTTTGTAGACGTTGGAACTGGATAGGAGAGGGACTTGTCCTT\nCAAGTTGAAGGTTTTTTCGGCGCTCTACGTTTTCATATACCCCAAAGAATGTAACAGAATGTATCTTATG\nGCTTTATGCCTATAAACTATATACAACTTTCAGCAACGGATCTCTTGGCTCTCGCATCGATGAAGAACGC\nAGCGAAATGCGATAAGTAATGTGAATTGCAGAATTCAGTGAATCATCGAATCTTTGAACGCACCTTGCGC\nTCCTTGGTATTCCGAGGAGCATGCCTGTTTGAGTGTCATTAAATTCTCAACCTTACCAGCTTTTGTTAGC\nTTGTGTAATGGCTTGGACTTGGGGGTCTTTTGCCGGCTTCTTTCGAGATGTCAGCTCCCCTTAAATGCAT\nTAGCCGGCTGCCCGCTGTGGACCGTCTATTGGTGTGATAATTATCTACGCCGTGGATGTCTGCTCTCAAT\nGGGTTGAAGCTGCTTCTAACCGTCCGTTCATTCGGACAGCACATAATGACAATTTGACCTCAAATCAGGT\nAGGACTACCCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACTAACAAGGATTCCCCTAGTAA\nCTGCGAGTGAAGCGGGAAAAGCTCAAATTTAAAATCTGGCGGTCTTTGGCCG"},{"key":"psilocybe-javrir010001089-1","group":"Psilocybe (25)","label":"P. subaeruginosa · BRIP75389 · JAVRIR010001089.1 (752 bp)","fasta":">JAVRIR010001089.1 P. subaeruginosa · BRIP75389 · Bunya Mountains, Queensland\nTGCGGAAGGATCATTATTGAATAACTTTGGCGTGGTTGTAGCTGGTCCTCTCGGGGGCATGTGCTCGCCC\nGTCATCTTTATATCTCCACCTGTGCACCTTTTGTAGACGTTGGAACTGGATAGGAGAGGGACTTGTCCTT\nCAAGTTGAAGGTTTTTTCGGCGCTCTACGTTTTCATATACCCCAAAGAATGTAACAGAATGTATCTTATG\nGCTTTATGCCTATAAACTATATACAACTTTCAGCAACGGATCTCTTGGCTCTCGCATCGATGAAGAACGC\nAGCGAAATGCGATAAGTAATGTGAATTGCAGAATTCAGTGAATCATCGAATCTTTGAACGCACCTTGCGC\nTCCTTGGTATTCCGAGGAGCATGCCTGTTTGAGTGTCATTAAATTCTCAACCTTACCAGCTTTTGTTAGC\nTTGTGTAATGGCTTGGACTTGGGGGTATTTTGCCGGCTTCTCTTGAGATGTCAGCTCCCCTTAAATGCAT\nTAGCCGGCTGCCCGCTGTGGACCGTCTATTGGTGTGATAATTATCTACGCCGTGGACGTCTGCTCTCAAT\nGGGTTGAAGCTGCTTCTAACCGTCCGTTTATTCGGACAGCACATAATGACAATTTGACCTCAAATCAGGT\nAGGACTACCCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACTAACAAGGATTCCCCTAGTAA\nCTGCGAGTGAAGCGGGAAAAGCTCAAATTTAAAATCTGGCGGTCTTTGGCTG"},{"key":"psilocybe-jasnkm010000869-1","group":"Psilocybe (25)","label":"P. subaeruginosa · BRIP75398 · JASNKM010000869.1 (752 bp)","fasta":">JASNKM010000869.1 P. subaeruginosa · BRIP75398 · Central Victoria, Victoria\nCTGCGGAAGGATCATTATTGAATAACTTTGGCGTGGTTGTAGCTGGTCCTCTCGGGGGCATGTGCTCGCC\nCGCCATCTTTATATCTCCACCTGTGCACCTTTTGTAGACGTTGAAACTGGATAGGAGAGGGACATGTCCT\nTCAAATTAAAGGTTTTTCGGCGCTCTACGTTTTCATATACCCCAAAGAATGTAACAGAATGTATCTTATG\nGCTTTATGCCTATAAACTATATACAACTTTCAGCAACGGATCTCTTGGCTCTCGCATCGATGAAGAACGC\nAGCGAAATGCGATAAGTAATGTGAATTGCAGAATTCAGTGAATCATCGAATCTTTGAACGCACCTTGCGC\nTCCTTGGTATTCCGAGGAGCATGCCTGTTTGAGTGTCATTAAATTCTCAACCTTACCAGCTTTTGTTAGC\nTTGTGTAATGGCTTGGACTTGGGGGTCTTTTGCTGGCTTCTCTCGAGATGTCAGCTCCCCTTAAATGCAT\nTAGCCGGCTGCCCGCTGTGGACCGTCTATTGGTGTGATAATTATCTACGCCGTGGACGTCTGCTCTCAAT\nGGGTTGAAGCTGCTTCTAACCGTCCGTTCATTCGGACAGCACATAATGACAATTTGACCTCAAATCAGGT\nAGGACTACCCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACTAACAAGGATTCCCCTAGTAA\nCTGCGAGTGAAGCGGGAAAAGCTCAAATTTAAAATCTGGCGGTCTTTGGCCG"},{"key":"psilocybe-jasnkz010001498-1","group":"Psilocybe (25)","label":"P. subaeruginosa · BRIP75301 · JASNKZ010001498.1 (753 bp)","fasta":">JASNKZ010001498.1 P. subaeruginosa · BRIP75301 · CliftonHill, Victoria\nTGCGGAAGGATCATTATTGAATAACTTTGGCGTGGTTGTAGCTGGTCCTCTCGGGGGCATGTGCTCGCCC\nGTCATCTTTATATCTCCACCTGTGCACCTTTTGTAGACGTTGGAACTGGATAGGAGAGGGACTCGTCCTT\nCAAGTTGAAGGTTTTTTCGGCGCTCTACGTTTTCATATACCCCAAAGAATGTAACAGAATGTATCTTATG\nGCTTTATGCCTATAAACTATATACAACTTTCAGCAACGGATCTCTTGGCTCTCGCATCGATGAAGAACGC\nAGCGAAATGCGATAAGTAATGTGAATTGCAGAATTCAGTGAATCATCGAATCTTTGAACGCACCTTGCGC\nTCCTTGGTATTCCGAGGAGCATGCCTGTTTGAGTGTCATTAAATTCTCAACCTTACCAGCTTTTGTTAGC\nTTTGTGTAATGGCTTGGACTTGGGGGTCTTTTGCCGGCTTCTTTCGAGATGTCAGCTCCCCTTAAATGCA\nTTAGCCGGCTGCCCGCTGTGGACCGTCTATTGGTGTGATAATTATCTACGCCGTGGATGTCTGCTCTCAA\nTGGGTTGAAGCTGCTTCTAACCGTCCGTTCATTCGGACAGCACATAATGACAATTTGACCTCAAATCAGG\nTAGGACTACCCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACTAACAAGGATTCCCCTAGTA\nACTGCGAGTGAAGCGGGAAAAGCTCAAATTTAAAATCTGGCGGTCTTTGGCCG"},{"key":"psilocybe-jasnlr010000820-1","group":"Psilocybe (25)","label":"P. subaeruginosa · BRIP75275 · JASNLR010000820.1 (752 bp)","fasta":">JASNLR010000820.1 P. subaeruginosa · BRIP75275 · Khancoban, New South Wales\nTGCGGAAGGATCATTATTGAATAACTTTGGCGTGGTTGTAGCTGGTCCTCTCGGGGGCATGTGCTCGCCC\nGTCATCTTTATATCTCCACCTGTGCACCTTTTGTAGACGTTGAAACTGGATAGGAGAGGGACTTGTCCTT\nCAAGTTGAAGGATTTTTCGGCGCTCTACGTTTTCATATACCCCAAAGAATGTAACAGAATGTATCTTATG\nGCTTTATGCCTATAAACTATATACAACTTTCAGCAACGGATCTCTTGGCTCTCGCATCGATGAAGAACGC\nAGCGAAATGCGATAAGTAATGTGAATTGCAGAATTCAGTGAATCATCGAATCTTTGAACGCACCTTGCGC\nTCCTTGGTATTCCGAGGAGCATGCCTGTTTGAGTGTCATTAAATTCTCAACCTTACCAGCTTTTGTTAGC\nTTGTGTAATGGCTTGGACTTGGGGGTCTTTTGCCGGCTTCTCTCGAGATGTCAGCTCCCCTTAAATGTAT\nTAGCCGGCTGCCCGCTGTGGACCGTCTATTGGTGTGATAATTATCTACGCCGTGGACGTCTGCTCTCAAT\nGGGTTGAAGCTGCTTCTAACCGTCCGTTCATTTGGACAGCACATAATGACAATTTGACCTCAAATCAGGT\nAGGACTACCCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACTAACAAGGATTCCCCTAGTAA\nCTGCGAGTGAAGCGGGAAAAGCTCAAATTTAAAATCTGGCGGTCTTTGGCTG"},{"key":"psilocybe-jasnjz010000689-1","group":"Psilocybe (25)","label":"P. subaeruginosa · POZ18-3 · JASNJZ010000689.1 (752 bp)","fasta":">JASNJZ010000689.1 P. subaeruginosa · POZ18-3 · Kunanyi, Tasmania\nTGCGGAAGGATCATTATTGAATAACTTTGGCGTGGTTGTAGCTGGTCCTCTCGGGGGCATGTGCTCGCCC\nGTCATCTTTATATCTCCACCTGTGCACCTTTTGTAGACGTTGGAACTGGATAGGAGAGGGACTCGTCCTT\nCAAGTTGAAGGTTTTTTCGGCGCTCTACGTTTTCATATACCCCAAAGAATGTAACAGAATGTATCTTATG\nGCTTTATGCCTATAAACTATATACAACTTTCAGCAACGGATCTCTTGGCTCTCGCATCGATGAAGAACGC\nAGCGAAATGCGATAAGTAATGTGAATTGCAGAATTCAGTGAATCATCGAATCTTTGAACGCACCTTGCGC\nTCCTTGGTATTCCGAGGAGCATGCCTGTTTGAGTGTCATTAAATTCTCAACCTTACCAGCTTTTGTTAGC\nTTGTGTAATGGCTTGGACTTGGGGGTCTTTTGCCGGCTTCTTTCGAGATGTCAACTCCCCTTAAATGCAT\nTAGCCGGCTGCCCGCTGTGGACCGTCTATTGGTGTGATAATTATCTACGCCGTGGATGTCTGCTCTCAAT\nGGGTTGAAGCTGCTTCTAACCGTCCGTTCATTCGGACAGTACATAATGACAATTTGACCTCAAATCAGGT\nAGGACTACCCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACTAACAAGGATTCCCCTAGTAA\nCTGCGAGTGAAGCGGGAAAAGCTCAAATTTAAAATCTGGCGGTCTTTGGCCG"},{"key":"psilocybe-jasnjx010001160-1","group":"Psilocybe (25)","label":"P. subaeruginosa · POZ20-3 · JASNJX010001160.1 (752 bp)","fasta":">JASNJX010001160.1 P. subaeruginosa · POZ20-3 · Bunya Mountains, Queensland\nTGCGGAAGGATCATTATTGAATAACTTTGGCGTGGTTGTAGCTGGTCCTCTCGGGGGCATGTGCTCGCCC\nGTCATCTTTATATCTCCACCTGTGCACCTTTTGTAGACGTTGAAACTGGATAGGAGAGGGACTTGTCCTT\nCAAGTTGAAGGATTTTTCGGCGCTCTACGTTTTCATATACCCCAAAGAATGTAACAGAATGTATCTTATG\nGCTTTATGCCTATAAACTATATACAACTTTCAGCAACGGATCTCTTGGCTCTCGCATCGATGAAGAACGC\nAGCGAAATGCGATAAGTAATGTGAATTGCAGAATTCAGTGAATCATCGAATCTTTGAACGCACCTTGCGC\nTCCTTGGTATTCCGAGGAGCATGCCTGTTTGAGTGTCATTAAATTCTCAACCTTACCAGCTTTTGTTAGC\nTTGTGTAATGGCTTGGACTTGGGGGTCTTTTGCCGGCTTCTCTCGAGATGTCAGCTCCCCTTAAATGTAT\nTAGCCGGCTGCCCGCTGTGGACCGTCTATTGGTGTGATAATTATCTACGCCGTGGACGTCTGCTCTCAAT\nGGGTTGAAGCTGCTTCTAACCGTCCGTTCATTCGGACAGCACATAATGACAATTTGACCTCAAATCAGGT\nAGGACTACCCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACTAACAAGGATTCCCCTAGTAA\nCTGCGAGTGAAGCGGGAAAAGCTCAAATTTAAAATCTGGCGGTCTTTGGCTG"},{"key":"psilocybe-jasnky010002200-1","group":"Psilocybe (25)","label":"P. subaeruginosa · BRIP75302 · JASNKY010002200.1 (752 bp)","fasta":">JASNKY010002200.1 P. subaeruginosa · BRIP75302 · Ellendale, Tasmania\nCTGCGGAAGGATCATTATTGAATAACTTTGGCGTGGTTGTAGCTGGTCCTCTCGGGGGCATGTGCTCGCC\nTGTCATCTTTATATCTCCACCTGTGCACCTTTTGTAGACGTTGAAACTGGATAGGAGAGGGACTTGTCCT\nTCAAGTTAAAGGTTTTTCGGCGCTCTACGTTTTCATATACCCCAAAGAATGTAACAGAATGTATCTTATG\nGCTTTATGCCTATAAACTATATACAACTTTCAGCAACGGATCTCTTGGCTCTCGCATCGATGAAGAACGC\nAGCGAAATGCGATAAGTAATGTGAATTGCAGAATTCAGTGAATCATCGAATCTTTGAACGCACCTTGCGC\nTCCTTGGTATTCCGAGGAGCATGCCTGTTTGAGTGTCATTAAATTCTCAACCTTACCAGCTTTTGTTAGC\nTTGTGTAATGGCTTGGACTTGGGGGTCTTTTGCCGGCTTCTCTCGGGATGTCAGCTCCCCTTAAATGCAT\nTAGCCGGCTGCCCGCTGTGGACCGTCTATTGGTGTGATAATTATCTACGCCGTGGACGTCTGCTCTCAAT\nGGGTTGAAGCTGCTTCTAACCGTCCGTTCATTCGGACAGCACATAATGACAATTTGACCTCAAATCAGGT\nAGGACTACCCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACTAACAAGGATTCCCCTAGTAA\nCTGCGAGTGAAGCGGGAAAAGCTCAAATTTAAAATCTGGCGGTCTTTGGCCG"},{"key":"psilocybe-jasnls010000788-1","group":"Psilocybe (25)","label":"P. subaeruginosa · BRIP75274 · JASNLS010000788.1 (752 bp)","fasta":">JASNLS010000788.1 P. subaeruginosa · BRIP75274 · Khancoban, New South Wales\nTGCGGAAGGATCATTATTGAATAACTTTGGCGTGGTTGTAGCTGGTCCTCTCGGGGGCATGTGCTCGCCC\nGTCATCTTTATATCTCCACCTGTGCACCTTTTGTAGACGTTGGAACTGGATAGGAGAGGGACTTGTCCTT\nCAAGTTGAAGGTTTTTTCGGCGCTCTACGTTTTCATATACCCCAAAGAATGTAACAGAATGTATCTTATG\nGCTTTATGCCTATAAACTATATACAACTTTCAGCAACGGATCTCTTGGCTCTCGCATCGATGAAGAACGC\nAGCGAAATGCGATAAGTAATGTGAATTGCAGAATTCAGTGAATCATCGAATCTTTGAACGCACCTTGCGC\nTCCTTGGTATTCCGAGGAGCATGCCTGTTTGAGTGTCATTAAATTATCAACCTTACCAGCTTTTGTTAGC\nTTGTGTAATGGCTTGGACTTGGGGGTATTTTGCCGGCTTCTCTTGAGATGTCAGCTCCCCTTAAATGCAT\nTAGCCGGCTGCCCGCTGTGGACCGTCTATTGGTGTGATAATTATCTACGCCGTGGATGTCTGCTCTCAAT\nGGGTTGAAGCTGCTTCTAACCGTCCGTTCATTCGGACAGCACATAATGACAATTTGACCTCAAATCAGGT\nAGGACTACCCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACTAACAAGGATTCCCCTAGTAA\nCTGCGAGTGAAGCGGGAAAAGCTCAAATTTAAAATCTGGCGGTCTTTGGCCG"},{"key":"psilocybe-jasnlz010001481-1","group":"Psilocybe (25)","label":"P. subaeruginosa · BRIP75267 · JASNLZ010001481.1 (752 bp)","fasta":">JASNLZ010001481.1 P. subaeruginosa · BRIP75267 · Shelly, Victoria\nTGCGGAAGGATCATTATTGAATAACTTTGGCGTGGTTGTAGCTGGTCCTCTCGGGGGCATGTGCTCGCCC\nGTCATCTTTATATCTCCACCTGTGCACCTTTTGTAGACGTTGGAACTGGATAGGAGAGGGACTTGTCCTT\nCAAGTTGAAGGTTTTTTCGGCGCTCTACGTTTTCATATACCCCAAAGAATGTAACAGAATGTATCTTATG\nGCTTTATGCCTATAAACTATATACAACTTTCAGCAACGGATCTCTTGGCTCTCGCATCGATGAAGAACGC\nAGCGAAATGCGATAAGTAATGTGAATTGCAGAATTCAGTGAATCATCGAATCTTTGAACGCACCTTGCGC\nTCCTTGGTATTCCGAGGAGCATGCCTGTTTGAGTGTCATTAAATTCTCAACCTTACCAGCTTTTGTTAGC\nTTGTGTAATGGCTTGGACTTGGGGGTATTTTGCCGGCTTCTCTTGAGATGTCAGCTCCCCTTAAATGCAT\nTAGCCGGCTGCCCGCTGTGGACCGTCTATTGGTGTGATAATTATCTACGCCGTGGATGTCTGCTCTCAAT\nGGGTTGAAGCTGCTTCTAACCGTCCGTTCATTCGGACAGCACATAATGACAATTTGACCTCAAATCAGGT\nAGGACTACCCGCTGAACTTAAGCATATCAATAAGCGGAGGAAAAGAAACTAACAAGGATTCCCCTAGTAA\nCTGCGAGTGAAGCGGGAAAAGCTCAAATTTAAAATCTGGTGGTCTTTGGCCG"},{"key":"synthetic","group":"Other","label":"Synthetic 210 bp demo (original LIDAR HRM Explorer)","fasta":"ACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTAC"}];
+
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+
+let parsedRecords = [];
+let activeRecordIndex = 0;
+let orientedSeq = '';
+let wasReverseComplemented = false;
+let proberHits = { cal610: null, cy5: null };
+let iupacResolutions = [];
+let result = null;
+let names = ['CAL610', 'Cy5'];
+let dirty = false;
+
+function revComp(seq) {
+  let out = '';
+  for (let i = seq.length - 1; i >= 0; i--) out += RC_MAP[seq[i]] || 'N';
+  return out;
+}
+
+function baseStatus(expected, observed) {
+  const expSet = IUPAC[expected] || expected;
+  const obsSet = IUPAC[observed] || observed;
+  if (!obsSet) return 'mismatch';
+  const compat = [...obsSet].filter(b => expSet.includes(b)).length;
+  return compat === 0 ? 'mismatch' : compat < obsSet.length ? 'ambiguous' : 'compatible';
+}
+
+function parseFastaInput(raw) {
+  const trimmed = raw.trim();
+  if (!trimmed) return [];
+  if (!/^>/m.test(trimmed)) {
+    const seq = trimmed.replace(/[^A-Za-z]/g, '').toUpperCase().replace(/U/g, 'T');
+    return seq ? [{ header: 'Pasted sequence', seq }] : [];
+  }
+  const records = [];
+  for (const block of trimmed.split(/^>/m)) {
+    if (!block.trim()) continue;
+    const lines = block.split(/\r?\n/);
+    const header = lines[0].trim() || ('Record ' + (records.length + 1));
+    const seq = lines.slice(1).join('').replace(/[^A-Za-z]/g, '').toUpperCase().replace(/U/g, 'T');
+    if (seq) records.push({ header, seq });
+  }
+  return records;
+}
+
+function scanProber(seq, prober, maxMismatches) {
+  const patPlus = prober.expected;
+  const patMinus = revComp(prober.expected);
+  const len = patPlus.length;
+  if (seq.length < len) return null;
+  let best = null;
+  for (const [strand, pat] of [['+', patPlus], ['-', patMinus]]) {
+    for (let i = 0; i <= seq.length - len; i++) {
+      let mm = 0, amb = 0;
+      for (let j = 0; j < len; j++) {
+        const st = baseStatus(pat[j], seq[i + j]);
+        if (st === 'mismatch') {
+          mm++;
+          if (mm > maxMismatches) break;
+        } else if (st === 'ambiguous') {
+          amb++;
+        }
+      }
+      if (mm <= maxMismatches) {
+        if (!best || mm < best.mismatches || (mm === best.mismatches && amb < best.ambiguous)) {
+          const slice = seq.slice(i, i + len);
+          const primerObs = (prober.orientation === 'forward')
+            ? (strand === '+' ? slice : revComp(slice))
+            : (strand === '+' ? revComp(slice) : slice);
+          const mmFrom3 = [];
+          const mmPositionsSense = [];
+          for (let j = 0; j < len; j++) {
+            if (baseStatus(prober.displayExpected[j], primerObs[j]) === 'mismatch') {
+              mmFrom3.push(len - j);
+            }
+            if (baseStatus(pat[j], slice[j]) === 'mismatch') {
+              mmPositionsSense.push(i + 1 + j);
+            }
+          }
+          best = {
+            prober,
+            start: i + 1,
+            end: i + len,
+            strand,
+            mismatches: mm,
+            ambiguous: amb,
+            alignedSense: slice,
+            alignedPrimer: primerObs,
+            mmFrom3,
+            mmPositionsSense,
+          };
+        }
+      }
+    }
+  }
+  return best;
+}
+
+function analyzeActiveSequence(autoSetWindowAndSpans) {
+  if (autoSetWindowAndSpans === undefined) autoSetWindowAndSpans = true;
+  const maxMm = Math.max(0, Math.min(8, Number($('max-mm').value) || 4));
+  const autoOrient = $('auto-orient').checked;
+  const rec = parsedRecords[activeRecordIndex];
+  if (!rec) {
+    orientedSeq = '';
+    proberHits = { cal610: null, cy5: null };
+    renderProberCards();
+    renderSequenceViewer();
+    return;
+  }
+
+  let seq = rec.seq;
+  let cal = scanProber(seq, TYM_PROBERS[0], maxMm);
+  let cy5 = scanProber(seq, TYM_PROBERS[1], maxMm);
+  wasReverseComplemented = false;
+
+  if (autoOrient) {
+    const needsRc = (cal && cal.strand === '-') || (!cal && cy5 && cy5.strand === '-');
+    if (needsRc) {
+      seq = revComp(seq);
+      cal = scanProber(seq, TYM_PROBERS[0], maxMm);
+      cy5 = scanProber(seq, TYM_PROBERS[1], maxMm);
+      wasReverseComplemented = true;
+    }
+  }
+
+  orientedSeq = seq;
+  proberHits = { cal610: cal, cy5: cy5 };
+
+  const ob = $('orient-banner');
+  if (wasReverseComplemented) {
+    ob.hidden = false;
+    ob.textContent = 'Reverse-complemented pasted sequence automatically so TYM prober binding sites are displayed in 5′→3′ sense orientation.';
+  } else {
+    ob.hidden = true;
+  }
+
+  const gc = (100 * (seq.match(/[GC]/g) || []).length / Math.max(1, seq.length)).toFixed(1);
+  const nonAcgt = (seq.match(/[^ACGT]/g) || []).length;
+  $('seq-info').textContent = rec.header + ' · ' + seq.length + ' bp · ' + gc + '% GC' + (nonAcgt ? ' · ' + nonAcgt + ' IUPAC ambiguity base' + (nonAcgt === 1 ? '' : 's') : '');
+
+  $('amp-start').max = seq.length;
+  $('amp-end').max = seq.length;
+  $('btn-fullseq').disabled = seq.length > 500;
+
+  if (autoSetWindowAndSpans) {
+    autoFitAmplicon(false);
+  } else {
+    applySpanMode();
+  }
+  renderProberCards();
+  renderSequenceViewer();
+}
+
+function autoFitAmplicon(recalc) {
+  if (recalc === undefined) recalc = true;
+  const n = orientedSeq.length;
+  if (!n) return;
+  const cal = proberHits.cal610;
+  const cy5 = proberHits.cy5;
+  let start = 1, end = Math.min(n, 500);
+
+  if (cal && cy5 && cal.start < cy5.end) {
+    start = cal.start;
+    end = cy5.end;
+    if (end - start + 1 > 500) end = start + 499;
+  } else if (cal) {
+    start = cal.start;
+    end = Math.min(n, start + 499);
+  } else if (cy5) {
+    end = cy5.end;
+    start = Math.max(1, end - 499);
+  } else {
+    start = 1;
+    end = Math.min(n, 500);
+  }
+
+  $('amp-start').value = start;
+  $('amp-end').value = end;
+  applySpanMode();
+  renderSequenceViewer();
+  if (recalc) calculate();
+}
+
+function applySpanMode() {
+  const mode = $('span-mode').value;
+  if (mode === 'manual') return;
+  const start = Math.max(1, Number($('amp-start').value) || 1);
+  const end = Math.min(orientedSeq.length, Number($('amp-end').value) || orientedSeq.length);
+  const ampLen = Math.max(1, end - start + 1);
+  const cal = proberHits.cal610;
+  const cy5 = proberHits.cy5;
+
+  const calInAmp = cal && cal.start >= start && cal.end <= end;
+  const cy5InAmp = cy5 && cy5.start >= start && cy5.end <= end;
+
+  if (mode === 'window100') {
+    const w = Math.min(100, ampLen);
+    $('name-a').value = calInAmp ? 'CAL610 (100 bp)' : '5′ window (100 bp)';
+    $('a1').value = 1;
+    $('a2').value = w;
+    $('name-b').value = cy5InAmp ? 'Cy5 (100 bp)' : '3′ window (100 bp)';
+    $('b1').value = Math.max(1, ampLen - w + 1);
+    $('b2').value = ampLen;
+    return;
+  }
+
+  if (calInAmp) {
+    $('name-a').value = 'CAL610';
+    $('a1').value = cal.start - start + 1;
+    $('a2').value = cal.end - start + 1;
+  } else {
+    $('name-a').value = cal ? 'CAL610 (outside window)' : '5′ span';
+    $('a1').value = 1;
+    $('a2').value = Math.min(18, ampLen);
+  }
+
+  if (cy5InAmp) {
+    $('name-b').value = 'Cy5';
+    $('b1').value = cy5.start - start + 1;
+    $('b2').value = cy5.end - start + 1;
+  } else {
+    $('name-b').value = '3′ end (no Cy5 site)';
+    $('b1').value = Math.max(1, ampLen - 19);
+    $('b2').value = ampLen;
+  }
+}
+
+function renderProberCards() {
+  const wrap = $('prober-cards');
+  wrap.replaceChildren();
+  const ampStart = Number($('amp-start').value) || 1;
+  const ampEnd = Number($('amp-end').value) || orientedSeq.length;
+
+  for (const prober of TYM_PROBERS) {
+    const hit = proberHits[prober.id];
+    const card = document.createElement('div');
+    card.className = 'prober-card ' + prober.id + (hit && hit.mismatches > 0 ? ' mismatch-card' : '');
+
+    const head = document.createElement('div');
+    head.className = 'prober-head';
+    const title = document.createElement('span');
+    title.className = 'prober-title';
+    title.textContent = prober.label + ' · ' + prober.region;
+    const badge = document.createElement('span');
+    if (!hit) {
+      badge.className = 'badge missing';
+      badge.textContent = 'Not found';
+    } else if (hit.mismatches === 0) {
+      badge.className = 'badge ok';
+      badge.textContent = hit.ambiguous ? ('0 mismatches (' + hit.ambiguous + ' ambig.)') : 'Exact match (0 mm)';
+    } else {
+      badge.className = 'badge warn';
+      badge.textContent = hit.mismatches + ' mismatch' + (hit.mismatches === 1 ? '' : 'es');
+    }
+    head.append(title, badge);
+    card.append(head);
+
+    const dl = document.createElement('dl');
+    dl.className = 'prober-dl';
+
+    const addRow = (k, vNode) => {
+      const dt = document.createElement('dt');
+      dt.textContent = k;
+      const dd = document.createElement('dd');
+      if (typeof vNode === 'string') dd.textContent = vNode;
+      else dd.append(vNode);
+      dl.append(dt, dd);
+    };
+
+    const expCode = document.createElement('code');
+    expCode.className = 'mono';
+    expCode.textContent = prober.displayExpected + (prober.orientation === 'reverse' ? ' (5′→3′ primer)' : ' (5′→3′)');
+    addRow('Prober core', expCode);
+
+    if (hit) {
+      const obsCode = document.createElement('code');
+      obsCode.className = 'mono';
+      for (let j = 0; j < hit.alignedPrimer.length; j++) {
+        const sp = document.createElement('span');
+        const st = baseStatus(prober.displayExpected[j], hit.alignedPrimer[j]);
+        sp.textContent = hit.alignedPrimer[j];
+        if (st === 'mismatch') {
+          sp.className = 'b-mm';
+          sp.title = 'Mismatch vs ' + prober.displayExpected[j] + ' (pos ' + (hit.alignedPrimer.length - j) + ' from 3′)';
+        } else if (st === 'ambiguous') {
+          sp.className = 'b-iupac';
+          sp.title = 'Ambiguous base vs ' + prober.displayExpected[j];
+        }
+        obsCode.append(sp);
+      }
+      addRow('Aligned', obsCode);
+      const inAmp = hit.start >= ampStart && hit.end <= ampEnd;
+      const ampCoordText = inAmp
+        ? ('amplicon bp ' + (hit.start - ampStart + 1) + '–' + (hit.end - ampStart + 1))
+        : 'outside modeled window';
+      addRow('Coordinates', 'bp ' + hit.start + '–' + hit.end + ' (' + hit.strand + ' strand) · ' + ampCoordText);
+      if (hit.mismatches > 0) {
+        addRow('Mismatch pos', hit.mmFrom3.join(', ') + ' nt from 3′ end');
+      }
+    } else {
+      const note = document.createElement('span');
+      note.className = 'muted';
+      note.textContent = prober.id === 'cy5'
+        ? ('No match within ≤' + $('max-mm').value + ' mismatches. Standard ITS1–5.8S–ITS2 RefSeq records typically end near the 5′ edge of 28S before the downstream Cy5 binding site.')
+        : ('No match within ≤' + $('max-mm').value + ' mismatches in pasted sequence.');
+      addRow('Status', note);
+    }
+
+    card.append(dl);
+    wrap.append(card);
+  }
+}
+
+function renderSequenceViewer() {
+  const viewer = $('seq-viewer');
+  viewer.replaceChildren();
+  if (!orientedSeq) {
+    viewer.textContent = 'Paste a DNA sequence above to inspect TYM prober binding sites.';
+    return;
+  }
+
+  const ampStart = Math.max(1, Number($('amp-start').value) || 1);
+  const ampEnd = Math.min(orientedSeq.length, Number($('amp-end').value) || orientedSeq.length);
+  const cal = proberHits.cal610;
+  const cy5 = proberHits.cy5;
+  const mode = $('iupac-mode').value;
+  const resolveMap = IUPAC_RESOLVE[mode];
+
+  const calMmSet = new Set(cal ? cal.mmPositionsSense : []);
+  const cy5MmSet = new Set(cy5 ? cy5.mmPositionsSense : []);
+
+  const lineWidth = 60;
+  const frag = document.createDocumentFragment();
+  for (let offset = 0; offset < orientedSeq.length; offset += lineWidth) {
+    const row = document.createElement('div');
+    row.className = 'seq-row';
+    const posEl = document.createElement('span');
+    posEl.className = 'seq-pos';
+    posEl.textContent = String(offset + 1);
+    const basesEl = document.createElement('span');
+    basesEl.className = 'seq-bases';
+
+    const endIdx = Math.min(orientedSeq.length, offset + lineWidth);
+    for (let i = offset; i < endIdx; i++) {
+      const pos = i + 1;
+      const ch = orientedSeq[i];
+      const inAmp = pos >= ampStart && pos <= ampEnd;
+      const inCal = cal && pos >= cal.start && pos <= cal.end;
+      const inCy5 = cy5 && pos >= cy5.start && pos <= cy5.end;
+      const isMm = calMmSet.has(pos) || cy5MmSet.has(pos);
+      const isIupac = !/^[ACGT]$/.test(ch);
+
+      const sp = document.createElement('span');
+      sp.textContent = ch;
+      const classes = [inAmp ? 'b-amp' : 'b-out'];
+      const tips = ['Input bp ' + pos + (inAmp ? (' (amplicon bp ' + (pos - ampStart + 1) + ')') : ' (outside modeled amplicon)')];
+      if (inCal) { classes.push('b-cal610'); tips.push('CAL610 forward binding core'); }
+      if (inCy5) { classes.push('b-cy5'); tips.push('Cy5 reverse binding core'); }
+      if (isIupac) {
+        classes.push('b-iupac');
+        const res = resolveMap[ch] || 'A';
+        tips.push('IUPAC ' + ch + ' (' + (IUPAC[ch] || '?') + ') → resolved to ' + res + ' for HRM core');
+      }
+      if (isMm) { classes.push('b-mm'); tips.push('Mismatch with TYM prober'); }
+      sp.className = classes.join(' ');
+      sp.title = tips.join(' · ');
+      basesEl.append(sp);
+      if ((i - offset + 1) % 10 === 0 && i + 1 < endIdx) {
+        basesEl.append(document.createTextNode(' '));
+      }
+    }
+    row.append(posEl, basesEl);
+    frag.append(row);
+  }
+  viewer.append(frag);
+}
+
+function extractAndResolveAmplicon() {
+  if (!orientedSeq) throw Error('Enter a DNA sequence (raw or FASTA).');
+  const start = Number($('amp-start').value);
+  const end = Number($('amp-end').value);
+  if (!Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end > orientedSeq.length || start > end) {
+    throw Error('Amplicon coordinates must be 1-based integers within 1–' + orientedSeq.length + '.');
+  }
+  const rawAmp = orientedSeq.slice(start - 1, end);
+  if (rawAmp.length < 8 || rawAmp.length > 500) {
+    throw Error('Extracted amplicon is ' + rawAmp.length + ' bp; LidarHRM requires 8–500 bp. Adjust Amplicon start/end to ≤500 bp.');
+  }
+  const mode = $('iupac-mode').value;
+  const map = IUPAC_RESOLVE[mode];
+  const resolved = [];
+  let cleanAmp = '';
+  for (let i = 0; i < rawAmp.length; i++) {
+    const ch = rawAmp[i];
+    if (/^[ACGT]$/.test(ch)) {
+      cleanAmp += ch;
+    } else if (map[ch]) {
+      const sub = map[ch];
+      cleanAmp += sub;
+      resolved.push({ inputPos: start + i, ampPos: i + 1, code: ch, resolvedTo: sub });
+    } else {
+      throw Error('Unsupported character "' + ch + '" at input bp ' + (start + i) + '. Only A/C/G/T and standard IUPAC DNA codes are supported.');
+    }
+  }
+  iupacResolutions = resolved;
+  const ib = $('iupac-banner');
+  if (resolved.length) {
+    ib.hidden = false;
+    const details = resolved.map(r => 'bp ' + r.inputPos + ' (amplicon ' + r.ampPos + '): ' + r.code + '→' + r.resolvedTo).join(', ');
+    ib.textContent = 'Resolved ' + resolved.length + ' IUPAC ambiguity base' + (resolved.length === 1 ? '' : 's') + ' in modeled amplicon (' + mode + ' rule) without shifting coordinates: ' + details + '.';
+  } else {
+    ib.hidden = true;
+  }
+
+  const gc = (100 * (cleanAmp.match(/[GC]/g) || []).length / cleanAmp.length).toFixed(1);
+  $('amp-info').textContent = 'Modeled amplicon: input bp ' + start + '–' + end + ' · ' + cleanAmp.length + ' bp · ' + gc + '% GC' + (resolved.length ? (' · ' + resolved.length + ' IUPAC base' + (resolved.length === 1 ? '' : 's') + ' resolved') : '');
+  return cleanAmp;
+}
+
+function el(tag, attrs, text) {
+  const n = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
+function chart(id, x, ys, opts) {
+  const { lo = 0, hi = 1, title = '', xlabel = 'Model temperature (°C)', marks = [], bands = [] } = opts || {};
+  const svg = $(id), w = Math.max(280, svg.clientWidth || 900), h = svg.clientHeight || 290;
+  const L = 52, R = 16, T = 30, B = 42, pw = w - L - R, ph = h - T - B;
+  svg.replaceChildren();
+  svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+  const xx = v => L + (v - x[0]) / Math.max(1e-9, x.at(-1) - x[0]) * pw;
+  const yy = v => T + (hi - v) / Math.max(1e-9, hi - lo) * ph;
+
+  svg.append(el('text', { x: L, y: 17, fill: 'var(--fg)', 'font-size': 12, 'font-weight': 600 }, title));
+  for (const [a, b, color] of bands) {
+    svg.append(el('rect', { x: xx(a), y: T, width: Math.max(1, xx(b) - xx(a)), height: ph, fill: color, opacity: .13 }));
+  }
+  for (let k = 0; k <= 4; k++) {
+    const v = lo + (hi - lo) * k / 4, y = yy(v);
+    svg.append(el('line', { x1: L, x2: w - R, y1: y, y2: y, stroke: 'var(--line)' }));
+    svg.append(el('text', { x: L - 7, y: y + 4, 'text-anchor': 'end', fill: 'var(--muted)', 'font-size': 11 }, v.toFixed(2)));
+  }
+  const ticks = w < 500 ? 4 : 6;
+  for (let k = 0; k <= ticks; k++) {
+    const v = x[0] + (x.at(-1) - x[0]) * k / ticks;
+    svg.append(el('text', { x: xx(v), y: h - 22, 'text-anchor': 'middle', fill: 'var(--muted)', 'font-size': 11 }, v.toFixed(xlabel.startsWith('Sequence') ? 0 : 1)));
+  }
+  for (const [v, color] of marks) {
+    if (v >= x[0] && v <= x.at(-1)) {
+      svg.append(el('line', { x1: xx(v), x2: xx(v), y1: T, y2: T + ph, stroke: color, 'stroke-dasharray': '4 4', opacity: .75 }));
+    }
+  }
+  const colors = ['var(--bulk)', 'var(--a)', 'var(--b)'];
+  ys.forEach((y, j) => {
+    svg.append(el('path', {
+      d: y.map((v, i) => (i ? 'L' : 'M') + xx(x[i]).toFixed(2) + ',' + yy(v).toFixed(2)).join(' '),
+      fill: 'none',
+      stroke: colors[j],
+      'stroke-width': j === 0 ? 2 : 2.4,
+    }));
+  });
+  svg.append(el('text', { x: L + pw / 2, y: h - 3, 'text-anchor': 'middle', fill: 'var(--muted)', 'font-size': 12 }, xlabel));
+}
+
+function heat() {
+  const c = $('heat'), w = Math.max(280, c.clientWidth || 900), h = 300, dpr = window.devicePixelRatio || 1;
+  c.width = w * dpr; c.height = h * dpr;
+  const ctx = c.getContext('2d');
+  ctx.scale(dpr, dpr);
+  const L = 52, R = 16, T = 32, B = 28, pw = w - L - R, ph = h - T - B;
+  const nt = result.temps.length, n = result.sequence.length;
+  const css = getComputedStyle(document.documentElement), fg = css.getPropertyValue('--muted').trim();
+  ctx.font = '11px system-ui'; ctx.fillStyle = fg;
+  for (let k = 0; k < nt; k++) {
+    for (let i = 0; i < n; i++) {
+      const q = 1 - result.matrix[k][i], light = 96 - 72 * q;
+      ctx.fillStyle = 'hsl(207 35% ' + light + '%)';
+      ctx.fillRect(L + i * pw / n, T + k * ph / nt, pw / n + .5, ph / nt + .5);
+    }
+  }
+  for (let j = 0; j < 2; j++) {
+    const [a, b] = result.parameters.spans[j];
+    ctx.fillStyle = css.getPropertyValue(j ? '--b' : '--a').trim();
+    ctx.fillRect(L + (a - 1) * pw / n, 13, Math.max(2, (b - a + 1) * pw / n), 6);
+    ctx.strokeStyle = ctx.fillStyle;
+    ctx.setLineDash([3, 4]);
+    for (const x of [L + (a - 1) * pw / n, L + b * pw / n]) {
+      ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, T + ph); ctx.stroke();
+    }
+  }
+  ctx.setLineDash([]); ctx.fillStyle = fg; ctx.textAlign = 'right';
+  for (let k = 0; k <= 4; k++) ctx.fillText((result.temps[0] + k * (result.temps.at(-1) - result.temps[0]) / 4).toFixed(1) + '°', L - 6, T + ph * k / 4 + 4);
+  ctx.textAlign = 'center';
+  for (let k = 0; k <= 4; k++) ctx.fillText(Math.round(1 + (n - 1) * k / 4), L + pw * k / 4, h - 8);
+}
+
+function profile() {
+  if (!result) return;
+  const k = Number($('temperature').value), t = result.temps[k];
+  $('temperature-label').textContent = t.toFixed(2) + ' °C';
+  chart('profile', result.sequence.split('').map((_, i) => i + 1), [result.matrix[k].map(q => 1 - q)], {
+    title: 'Probability open at ' + t.toFixed(2) + ' °C',
+    xlabel: 'Sequence position (1-based amplicon bp)',
+    bands: result.parameters.spans.map((s, j) => [...s, j ? 'var(--b)' : 'var(--a)']),
+  });
+}
+
+function draw() {
+  if (!result) return;
+  const p = result.parameters;
+  $('legend-a').textContent = names[0] + ' span (bp ' + p.spans[0].join('–') + ')';
+  $('legend-b').textContent = names[1] + ' span (bp ' + p.spans[1].join('–') + ')';
+
+  const metricsEl = $('metrics');
+  metricsEl.replaceChildren();
+  const rows = [
+    { label: 'Whole duplex (SYBR proxy)', cls: '', span: '1–' + result.sequence.length, peaks: result.peaks[0], color: 'var(--bulk)' },
+    { label: names[0], cls: 'cal610', span: p.spans[0].join('–'), peaks: result.peaks[1], color: 'var(--a)' },
+    { label: names[1], cls: 'cy5', span: p.spans[1].join('–'), peaks: result.peaks[2], color: 'var(--b)' },
+  ];
+
+  const tbody = $('peak-table');
+  tbody.replaceChildren();
+  const marks = [];
+
+  for (const r of rows) {
+    const card = document.createElement('div');
+    card.className = 'metric-card ' + r.cls;
+    const l = document.createElement('span'); l.className = 'tiny muted'; l.textContent = r.label + ' peak Tm';
+    const v = document.createElement('strong'); v.textContent = r.peaks[0] ? (r.peaks[0].temperature_C.toFixed(2) + ' °C') : 'No peak';
+    const s = document.createElement('span'); s.className = 'tiny muted'; s.textContent = 'Amplicon bp ' + r.span;
+    card.append(l, v, s);
+    metricsEl.append(card);
+
+    if (r.peaks[0]) marks.push([r.peaks[0].temperature_C, r.color]);
+
+    const tr = document.createElement('tr');
+    const secondary = r.peaks.slice(1, 4).map(pk => pk.temperature_C.toFixed(2) + ' °C (' + pk.height.toFixed(3) + ')').join(', ') || '—';
+    const cells = [
+      r.label,
+      r.span,
+      r.peaks[0] ? (r.peaks[0].temperature_C.toFixed(2) + ' °C') : 'No interior peak',
+      r.peaks[0] ? r.peaks[0].height.toFixed(4) : '—',
+      secondary,
+    ];
+    for (const text of cells) {
+      const td = document.createElement('td');
+      td.textContent = text;
+      tr.append(td);
+    }
+    tbody.append(tr);
+  }
+
+  $('reference').textContent = 'Model temperatures are uncalibrated helix-coil pairing-probability proxies (LidarHRM v0.1).';
+  const flat = result.derivatives.flat(), lo = Math.min(0, ...flat) * 1.1, hi = Math.max(0.01, ...flat) * 1.1;
+  chart('derivative', result.temps, result.derivatives, { lo, hi, title: '−d(mean paired fraction)/dT (per °C)', marks });
+  chart('curves', result.temps, result.curves, { title: 'Mean paired fraction', marks });
+  heat();
+  profile();
+}
+
+function calculate() {
+  try {
+    $('error').textContent = '';
+    const ampSeq = extractAndResolveAmplicon();
+    names = [$('name-a').value || 'CAL610', $('name-b').value || 'Cy5'];
+    const a1 = Number($('a1').value), a2 = Number($('a2').value);
+    const b1 = Number($('b1').value), b2 = Number($('b2').value);
+    result = LidarHRM.run(ampSeq, {
+      salt: Number($('salt').value),
+      J: Number($('j').value),
+      c: Number($('loop').value),
+      offset: Number($('offset').value),
+      spans: [[a1, a2], [b1, b2]],
+    });
+    $('status').textContent = 'Calculated ' + result.sequence.length + ' bp amplicon across ' + result.temps.length + ' temperatures (0.25 °C steps). ' + (result.parameters.offset ? ('Shared display offset: ' + result.parameters.offset + ' °C.') : 'Unshifted model temperatures.');
+    $('temperature').max = result.temps.length - 1;
+    if (result.peaks[0] && result.peaks[0][0]) {
+      const pkT = result.peaks[0][0].temperature_C;
+      const idx = Math.max(0, Math.min(result.temps.length - 1, Math.round((pkT - result.temps[0]) / result.parameters.dt)));
+      $('temperature').value = idx;
+    }
+    dirty = false;
+    renderProberCards();
+    renderSequenceViewer();
+    draw();
+  } catch (e) {
+    dirty = true;
+    $('error').textContent = e.message;
+    $('status').textContent = 'Inputs were not calculated. Previous results, if visible, are unchanged.';
+  }
+}
+
+function onSequenceTextChanged(autoCalc) {
+  parsedRecords = parseFastaInput($('seq').value);
+  activeRecordIndex = 0;
+  const wrap = $('record-wrap');
+  const sel = $('record-select');
+  sel.replaceChildren();
+  if (parsedRecords.length > 1) {
+    wrap.hidden = false;
+    $('record-count').textContent = String(parsedRecords.length);
+    parsedRecords.forEach((r, idx) => {
+      const opt = document.createElement('option');
+      opt.value = String(idx);
+      opt.textContent = (idx + 1) + '. ' + r.header.slice(0, 72) + ' (' + r.seq.length + ' bp)';
+      sel.append(opt);
+    });
+  } else {
+    wrap.hidden = true;
+  }
+  analyzeActiveSequence(true);
+  if (autoCalc) calculate();
+  else {
+    dirty = true;
+    $('status').textContent = 'Sequence updated. Click "Calculate melt" to refresh plots.';
+  }
+}
+
+function loadExample(key) {
+  const ex = EXAMPLES.find(e => e.key === key) || EXAMPLES[0];
+  $('example-select').value = ex.key;
+  $('seq').value = ex.fasta;
+  if (ex.key === 'synthetic') {
+    $('span-mode').value = 'manual';
+    onSequenceTextChanged(false);
+    $('amp-start').value = 1;
+    $('amp-end').value = 210;
+    $('name-a').value = 'Cy5'; $('a1').value = 1; $('a2').value = 14;
+    $('name-b').value = 'CAL610'; $('b1').value = 191; $('b2').value = 210;
+    $('salt').value = 100; $('j').value = 3; $('loop').value = 1.8; $('offset').value = 0;
+    calculate();
+  } else {
+    if ($('span-mode').value === 'manual') $('span-mode').value = 'core';
+    onSequenceTextChanged(true);
+  }
+}
+
+function download(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type: type || 'text/csv' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function requireResult() {
+  if (!result || dirty) {
+    $('error').textContent = 'Calculate the current inputs before exporting.';
+    return false;
+  }
+  return true;
+}
+
+{
+  const groups = new Map();
+  for (const ex of EXAMPLES) {
+    const name = ex.group || 'Other';
+    if (!groups.has(name)) {
+      const og = document.createElement('optgroup');
+      og.label = name;
+      groups.set(name, og);
+      $('example-select').append(og);
+    }
+    const opt = document.createElement('option');
+    opt.value = ex.key;
+    opt.textContent = ex.label;
+    groups.get(name).append(opt);
+  }
+}
+
+$('example-select').addEventListener('change', e => loadExample(e.target.value));
+$('record-select').addEventListener('change', e => {
+  activeRecordIndex = Number(e.target.value) || 0;
+  analyzeActiveSequence(true);
+  calculate();
+});
+$('seq').addEventListener('input', () => onSequenceTextChanged(false));
+$('max-mm').addEventListener('change', () => { analyzeActiveSequence(true); calculate(); });
+$('auto-orient').addEventListener('change', () => { analyzeActiveSequence(true); calculate(); });
+$('span-mode').addEventListener('change', () => { applySpanMode(); calculate(); });
+$('iupac-mode').addEventListener('change', () => { renderSequenceViewer(); calculate(); });
+$('btn-autofit').addEventListener('click', () => autoFitAmplicon(true));
+$('btn-fullseq').addEventListener('click', () => {
+  if (!orientedSeq || orientedSeq.length > 500) return;
+  $('amp-start').value = 1;
+  $('amp-end').value = orientedSeq.length;
+  applySpanMode();
+  renderSequenceViewer();
+  calculate();
+});
+for (const id of ['amp-start', 'amp-end']) {
+  $(id).addEventListener('change', () => { applySpanMode(); renderProberCards(); renderSequenceViewer(); dirty = true; $('status').textContent = 'Amplicon window changed. Click "Calculate melt" to update.'; });
+}
+for (const id of ['a1', 'a2', 'b1', 'b2', 'name-a', 'name-b']) {
+  $(id).addEventListener('input', () => {
+    if (['a1', 'a2', 'b1', 'b2'].includes(id)) $('span-mode').value = 'manual';
+    dirty = true;
+    $('status').textContent = 'Reporter spans changed. Click "Calculate melt" to update.';
+  });
+}
+for (const id of ['salt', 'j', 'loop', 'offset']) {
+  $(id).addEventListener('input', () => { dirty = true; $('status').textContent = 'Model parameters changed. Click "Calculate melt" to update.'; });
+}
+
+$('run').addEventListener('click', calculate);
+$('reset').addEventListener('click', () => loadExample('synthetic'));
+$('temperature').addEventListener('input', profile);
+
+$('export-curves').addEventListener('click', () => {
+  if (!requireResult()) return;
+  download('TYM_ITS_melt_curves.csv', [
+    'display_temperature_C,model_temperature_C,bulk_paired,reporter_A_paired,reporter_B_paired,bulk_negative_derivative,A_negative_derivative,B_negative_derivative',
+    ...result.temps.map((t, i) => [t, t - result.parameters.offset, ...result.curves.map(c => c[i]), ...result.derivatives.map(d => d[i])].join(',')),
+  ].join('\n'));
+});
+$('export-map').addEventListener('click', () => {
+  if (!requireResult()) return;
+  download('TYM_ITS_opening_map.csv', [
+    'display_temperature_C,' + result.sequence.split('').map((b, i) => 'open_' + (i + 1) + '_' + b).join(','),
+    ...result.temps.map((t, k) => [t, ...result.matrix[k].map(q => (1 - q).toFixed(6))].join(',')),
+  ].join('\n'));
+});
+$('export-json').addEventListener('click', () => {
+  if (!requireResult()) return;
+  const rec = parsedRecords[activeRecordIndex];
+  download('TYM_ITS_melt_results.json', JSON.stringify({
+    record_header: rec ? rec.header : null,
+    amplicon_window: [Number($('amp-start').value), Number($('amp-end').value)],
+    prober_hits: {
+      cal610: proberHits.cal610 ? { start: proberHits.cal610.start, end: proberHits.cal610.end, strand: proberHits.cal610.strand, mismatches: proberHits.cal610.mismatches, alignedPrimer: proberHits.cal610.alignedPrimer } : null,
+      cy5: proberHits.cy5 ? { start: proberHits.cy5.start, end: proberHits.cy5.end, strand: proberHits.cy5.strand, mismatches: proberHits.cy5.mismatches, alignedPrimer: proberHits.cy5.alignedPrimer } : null,
+    },
+    iupac_resolutions: iupacResolutions,
+    reporter_labels: names,
+    ...result,
+    warning: 'Unvalidated helix-coil approximation (LidarHRM v0.1); pairing proxy is not fluorescence. No dye, Mg, concentration or modified-base model.',
+  }, null, 2), 'application/json');
+});
+
+let resizeTimer;
+window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(draw, 100); });
+
+const initialKey = new URLSearchParams(location.search).get('example') || 'aspergillus';
+loadExample(EXAMPLES.some(e => e.key === initialKey) ? initialKey : 'aspergillus');
+</script>
+</body>
+</html>
